@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Tenant\AuthController;
+use App\Http\Controllers\Tenant\LookupController;
+use App\Http\Controllers\Tenant\StatementExportController;
+use App\Livewire\Tenant;
+use Illuminate\Support\Facades\Route;
+use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
+use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
+
+/*
+| Client (sarafi) routes. Each client has its own domain and its own database.
+*/
+
+Route::middleware(['web', InitializeTenancyByDomain::class, PreventAccessFromCentralDomains::class, 'locale'])->group(function () {
+    Route::get('/manifest.webmanifest', [AuthController::class, 'manifest'])->name('manifest');
+
+    Route::middleware('guest')->group(function () {
+        Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    });
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/language/{locale}', [AuthController::class, 'language'])->name('language');
+
+    Route::middleware(['auth', 'seen', 'subscription'])->group(function () {
+        Route::get('/subscription-expired', [AuthController::class, 'expired'])->name('subscription.expired');
+
+        Route::get('/lookup/accounts', [LookupController::class, 'accounts'])->name('lookup.accounts');
+        Route::get('/', Tenant\Dashboard::class)->name('dashboard');
+        Route::get('/more', Tenant\More::class)->name('more');
+
+        Route::get('/accounts', Tenant\Accounts\Index::class)->middleware('permission:accounts.view')->name('accounts.index');
+        Route::get('/accounts/new', Tenant\Accounts\Form::class)->middleware('permission:accounts.create')->name('accounts.create');
+        Route::get('/accounts/{account}/edit', Tenant\Accounts\Form::class)->middleware('permission:accounts.edit')->name('accounts.edit');
+        Route::get('/accounts/{account}', Tenant\Accounts\Show::class)->middleware('permission:accounts.view')->name('accounts.show');
+        Route::get('/accounts/{account}/statement.csv', [StatementExportController::class, 'csv'])->middleware('permission:accounts.view')->name('accounts.csv');
+
+        Route::get('/entry', Tenant\Entries\Create::class)->middleware('permission:transactions.create')->name('entries.create');
+        Route::get('/journal', Tenant\Journal::class)->middleware('permission:accounts.view')->name('journal');
+
+        Route::get('/exchanges', Tenant\Exchanges\Index::class)->middleware('permission:exchanges.view')->name('exchanges.index');
+        Route::get('/exchanges/new', Tenant\Exchanges\Create::class)->middleware('permission:exchanges.create')->name('exchanges.create');
+
+        Route::get('/hawalas', Tenant\Hawalas\Index::class)->middleware('permission:hawalas.view')->name('hawalas.index');
+        Route::get('/hawalas/new', Tenant\Hawalas\Create::class)->middleware('permission:hawalas.create')->name('hawalas.create');
+
+        Route::get('/expenses', Tenant\Expenses::class)->middleware('permission:expenses.view|expenses.create')->name('expenses.index');
+
+        Route::get('/reports/cash', Tenant\Reports\Cash::class)->middleware('permission:reports.view')->name('reports.cash');
+        Route::get('/reports/balances', Tenant\Reports\Balances::class)->middleware('permission:reports.view')->name('reports.balances');
+        Route::get('/reports/profit', Tenant\Reports\Profit::class)->middleware('permission:reports.profit')->name('reports.profit');
+
+        Route::get('/notifications', Tenant\Notifications::class)->name('notifications');
+        Route::get('/profile', Tenant\Profile::class)->name('profile');
+
+        Route::get('/settings', Tenant\Settings\Company::class)->middleware('permission:settings.manage')->name('settings.company');
+        Route::get('/settings/currencies', Tenant\Settings\Currencies::class)->middleware('permission:currencies.manage|rates.manage')->name('settings.currencies');
+        Route::get('/settings/grades', Tenant\Settings\Grades::class)->middleware('permission:grades.manage')->name('settings.grades');
+        Route::get('/settings/users', Tenant\Settings\Users::class)->middleware('permission:users.manage')->name('settings.users');
+        Route::get('/settings/roles', Tenant\Settings\Roles::class)->middleware('permission:roles.manage')->name('settings.roles');
+        Route::get('/settings/activity', Tenant\Settings\Activity::class)->middleware('permission:users.manage')->name('settings.activity');
+    });
+});
