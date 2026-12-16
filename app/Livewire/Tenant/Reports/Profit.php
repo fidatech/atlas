@@ -31,10 +31,9 @@ class Profit extends Component
         };
     }
 
-    public function render()
+    /** Exchange profit, hawala commission and other income, less expenses, in USD between two moments. */
+    public static function compute(string $from, string $to): array
     {
-        $from = ($this->from ?: now()->startOfMonth()->toDateString()).' 00:00:00';
-        $to = ($this->to ?: now()->toDateString()).' 23:59:59';
         $currencies = Lookups::currencies(false)->keyBy('id');
 
         $exchange = (string) Exchange::query()->where('status', 'posted')->whereBetween('posted_at', [$from, $to])->sum('profit_usd');
@@ -64,7 +63,15 @@ class Profit extends Component
 
         $net = bcsub(bcadd(bcadd($exchange, $commission, 4), $otherIncome, 4), $expenses, 4);
 
-        return view('livewire.tenant.reports.profit', compact('exchange', 'exchangeCount', 'commission', 'otherIncome', 'expenses', 'expenseBy', 'expenseAccounts', 'net', 'from', 'to'))
+        return compact('exchange', 'exchangeCount', 'commission', 'otherIncome', 'expenses', 'expenseBy', 'expenseAccounts', 'net', 'from', 'to');
+    }
+
+    public function render()
+    {
+        $from = ($this->from ?: now()->startOfMonth()->toDateString()).' 00:00:00';
+        $to = ($this->to ?: now()->toDateString()).' 23:59:59';
+
+        return view('livewire.tenant.reports.profit', self::compute($from, $to))
             ->title(__('Profit & loss'))->layoutData(['back' => route('reports')]);
     }
 }

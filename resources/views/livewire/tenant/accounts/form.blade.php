@@ -23,10 +23,7 @@
         <div class="grid sm:grid-cols-2 gap-3">
             <div>
                 <label class="field-label" for="whatsapp">{{ __('WhatsApp number') }}</label>
-                <div dir="ltr" class="flex items-stretch rounded-[14px] border border-line bg-white overflow-hidden focus-within:outline-2 focus-within:outline-brand">
-                    <span class="flex items-center ps-3.5 text-credit">{!! icon('whatsapp', 'w-[18px] h-[18px]') !!}</span>
-                    <input id="whatsapp" wire:model="whatsapp" type="tel" inputmode="tel" x-latin class="flex-1 min-w-0 h-12 px-3.5 bg-transparent text-[15px] outline-none text-left" placeholder="+93 7XX XXX XXX">
-                </div>
+                <x-phone-input model="whatsapp" id="whatsapp" :default="$defaultCountry" />
                 @error('whatsapp')<p class="error">{{ $message }}</p>@enderror
             </div>
             <div>

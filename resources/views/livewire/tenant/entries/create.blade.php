@@ -97,6 +97,10 @@
             <div class="card p-4 bg-credit-soft border-[#CFE3D6]">
                 <div class="flex items-center gap-2 font-bold text-credit-ink">{!! icon('check') !!} {{ __('Saved as #:n.', ['n' => $last['number']]) }}</div>
                 <a href="{{ route('accounts.show', ['account' => $last['account'], 'c' => $last['currency']]) }}" wire:navigate class="text-[13px] font-bold text-brand">{{ $last['name'] }} — {{ __('Open statement') }}</a>
+                <div class="flex flex-wrap gap-2 mt-2.5">
+                    <a href="{{ route('tx.slip', ['transaction' => $last['id'], 'print' => 1]) }}" target="_blank" rel="noopener" class="btn-ghost btn-sm">{!! icon('print', 'w-4 h-4') !!} {{ __('Print slip') }}</a>
+                    @if ($last['wa'] ?? false)<a href="{{ route('tx.whatsapp', $last['id']) }}" target="_blank" rel="noopener" class="btn-soft btn-sm">{!! icon('whatsapp', 'w-4 h-4') !!} {{ __('Send on WhatsApp') }}</a>@endif
+                </div>
             </div>
         @endif
     </aside>

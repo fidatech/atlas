@@ -19,8 +19,10 @@ class AdministrationHub extends Component
 
     public function render()
     {
-        $items = array_values(array_filter(Nav::administration(), [Nav::class, 'allowed']));
-        $wanted = array_filter(array_column($items, 'figure'));
+        $groups = collect(Nav::administration())
+            ->map(fn ($g) => ['items' => array_values(array_filter($g['items'], [Nav::class, 'allowed']))] + $g)
+            ->filter(fn ($g) => $g['items'])->values();
+        $wanted = $groups->flatMap(fn ($g) => array_column($g['items'], 'figure'))->filter()->all();
         $f = [];
         if (in_array('currencies', $wanted)) {
             $f['currencies'] = [number_format(Currency::query()->where('is_active', true)->count()), __('currencies in use')];
@@ -36,8 +38,9 @@ class AdministrationHub extends Component
         }
 
         return view('livewire.tenant.hub', [
-            'groups' => collect([['group' => null, 'items' => $items]]),
+            'groups' => $groups,
             'figures' => $f,
+            'stats' => [],
             'intro' => __('Settings of your company and the people who use the system.'),
         ])->title(__('Administration'));
     }

@@ -20,7 +20,7 @@ class Transaction extends Model
 
     public function scopeWithSummary(Builder $q): Builder
     {
-        return $q->with(['lines.account:id,name,number,type,is_system,system_key', 'lines.currency:id,code,symbol', 'creator:id,name']);
+        return $q->with(['lines.account:id,name,number,type,is_system,system_key,phone,whatsapp', 'lines.currency:id,code,symbol', 'creator:id,name']);
     }
 
     public function lines(): HasMany

@@ -4,6 +4,7 @@ namespace App\Livewire\Tenant\Reports;
 
 use App\Models\Account;
 use App\Support\Lookups;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -14,9 +15,9 @@ class Cash extends Component
     #[Url(except: '')]
     public string $date = '';
 
-    public function render()
+    /** @return array{rows:Collection, totalUsd:string, day:string} */
+    public static function compute(string $date): array
     {
-        $date = $this->date ?: now()->toDateString();
         $cashId = Account::system(Account::CASH)->id;
         $currencies = Lookups::currencies(false)->keyBy('id');
         $balances = Lookups::cash();
@@ -33,10 +34,12 @@ class Cash extends Component
             'out' => (string) ($day[$c->id]->cash_out ?? '0'),
         ])->filter(fn ($r) => bccomp($r['balance'], '0', 4) !== 0 || bccomp($r['in'], '0', 4) !== 0 || bccomp($r['out'], '0', 4) !== 0)->values();
 
-        return view('livewire.tenant.reports.cash', [
-            'rows' => $rows,
-            'totalUsd' => $rows->reduce(fn ($c, $r) => bcadd($c, $r['usd'], 4), '0'),
-            'day' => $date,
-        ])->title(__('Cash'))->layoutData(['back' => route('reports')]);
+        return ['rows' => $rows, 'totalUsd' => $rows->reduce(fn ($c, $r) => bcadd($c, $r['usd'], 4), '0'), 'day' => $date];
+    }
+
+    public function render()
+    {
+        return view('livewire.tenant.reports.cash', self::compute($this->date ?: now()->toDateString()))
+            ->title(__('Cash'))->layoutData(['back' => route('reports')]);
     }
 }

@@ -9,8 +9,11 @@ use App\Models\Account;
 use App\Models\Currency;
 use App\Models\Setting;
 use App\Models\Subscription;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Ledger\Posting;
+use App\Support\Countries;
+use App\Support\WhatsApp;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -67,7 +70,7 @@ class TenantPagesTest extends TestCase
         $usd = $this->client->run(fn () => Currency::where('code', 'USD')->value('id'));
         foreach (['/', '/more', '/accounts', '/accounts/new', "/accounts/{$accountId}", "/accounts/{$accountId}/edit", '/entry', '/entry?mode=transfer',
             '/journal', '/exchanges', '/exchanges/new', '/hawalas', '/hawalas?tab=all', '/hawalas/new', '/expenses', '/reports', '/administration', '/reports/cash',
-            '/reports/balances', '/reports/profit', '/notifications', '/profile', '/settings', '/settings/currencies', '/settings/grades',
+            '/reports/debtors', '/reports/creditors', '/reports/profit', '/notifications', '/profile', '/settings', '/settings/currencies', '/settings/grades',
             '/settings/users', '/settings/roles', '/settings/activity', '/manifest.webmanifest', '/lookup/accounts?q=Kam'] as $path) {
             $this->get($this->base.$path)->assertOk();
         }
@@ -102,10 +105,46 @@ class TenantPagesTest extends TestCase
         });
     }
 
+    public function test_pdf_and_excel_files_slip_and_whatsapp(): void
+    {
+        $this->as('owner@test.af');
+        [$accountId, $usd, $txId] = $this->client->run(fn () => [Account::where('number', 2)->value('id'), Currency::where('code', 'USD')->value('id'),
+            Transaction::where('type', 'deposit')->value('id')]);
+        foreach (["/export/statement/{$accountId}.pdf?c={$usd}", '/export/journal.pdf', "/export/creditors.pdf?c={$usd}", "/export/debtors.pdf?c={$usd}", '/export/cash.pdf', '/export/profit.pdf', "/transactions/{$txId}/slip?pdf=1", "/transactions/{$txId}/slip?pdf=1&w=80"] as $path) {
+            $r = $this->get($this->base.$path)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF', $r->getContent());
+        }
+        foreach (["/export/statement/{$accountId}.xlsx?c={$usd}", '/export/journal.xlsx', "/export/creditors.xlsx?c={$usd}", '/export/cash.xlsx', '/export/profit.xlsx'] as $path) {
+            $this->assertStringStartsWith('PK', $this->get($this->base.$path)->assertOk()->streamedContent());
+        }
+        $this->get($this->base.'/export/journal.docx')->assertNotFound();
+        $this->get($this->base."/transactions/{$txId}/slip")->assertOk()->assertSee('Kamal')->assertSee('100');
+        $to = $this->get($this->base."/transactions/{$txId}/whatsapp")->assertRedirect()->headers->get('Location');
+        $this->assertStringStartsWith('https://wa.me/93700000000?text=', $to);
+        $this->assertStringContainsString('Kamal', rawurldecode($to));
+        $this->get($this->base.'/journal')->assertOk()->assertSee("/transactions/{$txId}/whatsapp", false)->assertSee("/transactions/{$txId}/slip", false);
+        $this->get($this->base.'/reports/balances')->assertRedirect();
+        $this->get($this->base.'/reports/creditors')->assertOk()->assertSee('Kamal');
+        $this->get($this->base.'/reports/debtors')->assertOk()->assertDontSee('Kamal');
+
+        $this->as('cashier@test.af');
+        $this->get($this->base.'/export/profit.pdf')->assertForbidden();
+    }
+
+    public function test_whatsapp_numbers_are_normalised_with_the_country_code(): void
+    {
+        $this->assertSame('+93700111222', Countries::normalize('0700 111 222'));
+        $this->assertSame('+971501234567', Countries::normalize('00971 50 123 4567'));
+        $this->assertSame('+923001234567', Countries::normalize('+92 (300) 123-4567'));
+        $this->assertNull(Countries::normalize(' '));
+        $this->assertSame('ae', Countries::isoFor('+971 50 123'));
+        $this->assertSame('93700111222', WhatsApp::number('0700111222'));
+    }
+
     public function test_hub_pages_show_only_the_cards_the_user_may_open(): void
     {
         $this->as('owner@test.af');
-        $this->get($this->base.'/reports')->assertOk()->assertSee(__('Profit & loss'))->assertSee(__('Debtors & creditors'));
+        $this->get($this->base.'/reports')->assertOk()->assertSee(__('Profit & loss'))->assertSee(__('Debtors'))->assertSee(__('Creditors'));
         $this->get($this->base.'/administration')->assertOk()->assertSee(__('Roles & permissions'))->assertSee(__('Currencies & rates'));
         $this->get($this->base.'/')->assertSee(route('administration', [], false), false);
 
@@ -135,8 +174,8 @@ class TenantPagesTest extends TestCase
                 ->set('name', 'Gul Agha')->set('whatsapp', '+93 700 111 222')
                 ->call('save')->assertHasNoErrors();
             $a = Account::where('name', 'Gul Agha')->first();
-            $this->assertSame('+93 700 111 222', $a->whatsapp);
-            $this->assertSame('+93 700 111 222', $a->phone);
+            $this->assertSame('+93700111222', $a->whatsapp);
+            $this->assertSame('+93700111222', $a->phone);
             $this->assertNull($a->grade_id);
         });
     }

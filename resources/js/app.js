@@ -86,3 +86,50 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 });
+
+
+// WhatsApp number with a country picker: the value kept for the server is "+<code><number>".
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('phoneInput', (countries, fallback, model) => ({
+        countries, model, open: false, q: '', local: '',
+        country: countries.find((c) => c.iso === fallback) || countries[0],
+        init() { this.parse(this.model || ''); },
+        get filtered() { const q = this.q.trim().toLowerCase(); return q ? this.countries.filter((c) => c.find.includes(q)) : this.countries; },
+        digits(v) { return String(v).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D+/g, ''); },
+        // "+93 700…" or "0093700…" picks the country; a local "0700…" keeps the chosen one
+        parse(v) {
+            const raw = String(v).trim();
+            let d = this.digits(raw);
+            if (raw.startsWith('+') || raw.startsWith('00')) {
+                if (raw.startsWith('00')) d = d.slice(2);
+                const hit = [...this.countries].sort((a, b) => b.dial.length - a.dial.length).find((c) => d.startsWith(c.dial));
+                if (hit) { if (hit.dial !== this.country.dial) this.country = hit; d = d.slice(hit.dial.length); }
+            }
+            this.local = d.replace(/^0+/, '');
+            this.sync();
+        },
+        pick(c) { this.country = c; this.open = false; this.q = ''; this.sync(); this.$nextTick(() => this.$el.querySelector('input[type=tel]').focus()); },
+        sync() { const d = this.digits(this.local).replace(/^0+/, ''); this.model = d ? '+' + this.country.dial + d : ''; },
+    }));
+});
+
+
+// Stability: when the session ran out (419) or the server answers with an error page, do not show Livewire's
+// raw popup. Reload once for an expired page; otherwise say it in a toast and keep the page usable.
+document.addEventListener('livewire:init', () => {
+    window.Livewire.hook('request', ({ fail }) => {
+        fail(({ status, preventDefault }) => {
+            if (status === 419) {
+                preventDefault();
+                if (!sessionStorage.getItem('reloaded419')) { sessionStorage.setItem('reloaded419', '1'); location.reload(); }
+                return;
+            }
+            if (status >= 500) {
+                preventDefault();
+                const msg = document.documentElement.dataset[navigator.onLine ? 'msgError' : 'msgOffline'];
+                window.dispatchEvent(new CustomEvent('toast', { detail: { message: msg } }));
+            }
+        });
+    });
+    setTimeout(() => sessionStorage.removeItem('reloaded419'), 5000);
+});

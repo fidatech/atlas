@@ -8,7 +8,7 @@
     $roleNames = \App\Support\Central\Staff::ROLES;
 @endphp
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
+<html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}" data-msg-error="{{ __('That did not work. Please try again.') }}" data-msg-offline="{{ __('No internet. Check your connection and try again.') }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -18,7 +18,8 @@
     <link rel="preload" href="/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-dvh" x-data="{ drawer: false }">
+<body class="min-h-dvh" x-data="{ drawer: false }" x-on:keydown.window.escape="drawer = false">
+<a href="#main" class="skip-link">{{ __('Skip to the content') }}</a>
 
 <aside class="fixed inset-y-0 start-0 z-50 w-[232px] bg-white border-e border-side-line flex flex-col transition-transform print:hidden
               max-lg:translate-x-[calc(100%*var(--dir))] lg:translate-x-0"
@@ -30,7 +31,7 @@
             <span class="block text-[11px] text-[#5E6F74]">{{ __('Control panel') }}</span>
         </span>
     </a>
-    <nav class="flex-1 overflow-y-auto px-2.5 py-2">
+    <nav class="flex-1 overflow-y-auto px-2.5 py-2" aria-label="{{ __('Menu') }}">
         @foreach ($menu as $heading => $items)
             <div class="px-2.5 pt-3 pb-1 text-[10.5px] font-extrabold tracking-wide text-[#5E6F74] uppercase">{{ $heading }}</div>
             @foreach ($items as [$label, $menuIcon, $route, $match, $ability, $count])
@@ -86,7 +87,7 @@
         </div>
     </header>
 
-    <main class="flex-1 px-3 lg:px-6 pt-4 lg:pt-5 pb-12 w-full max-w-[1400px] mx-auto">
+    <main id="main" tabindex="-1" class="flex-1 px-3 lg:px-6 pt-4 lg:pt-5 pb-12 w-full max-w-[1400px] mx-auto outline-none">
         <div class="flex items-center justify-between gap-4 flex-wrap card px-4 lg:px-5 py-3 lg:py-3.5 mb-4 lg:mb-5 print:hidden">
             <div class="flex items-center gap-3.5 min-w-0">
                 <span class="hidden sm:flex w-11 h-11 rounded-[12px] bg-brand-soft text-brand items-center justify-center shrink-0">{!! icon($icon ?? 'home', 'w-5 h-5') !!}</span>
@@ -109,7 +110,7 @@
         <span>© {{ date('Y') }} {{ __('Fida Technologies') }}</span><span>{{ __('Fida ERP') }} · {{ __('Control panel') }}</span>
     </footer>
 </div>
-<div x-data="{ msg: '' }" x-on:toast.window="msg = $event.detail.message; clearTimeout(window.__t); window.__t = setTimeout(() => msg = '', 3500)" class="fixed z-[60] inset-x-0 bottom-6 flex justify-center pointer-events-none px-4">
+<div x-data="{ msg: '' }" x-on:toast.window="msg = $event.detail.message; clearTimeout(window.__t); window.__t = setTimeout(() => msg = '', 3500)" class="fixed z-[60] inset-x-0 bottom-6 flex justify-center pointer-events-none px-4" role="status" aria-live="polite">
     <div x-cloak x-show="msg" x-transition class="pointer-events-auto px-4 py-3 rounded-[12px] bg-ink text-white text-[14px] font-semibold shadow-lg flex items-center gap-2">{!! icon('check', 'w-5 h-5 text-accent') !!}<span x-text="msg"></span></div>
 </div>
 </body>

@@ -23,7 +23,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, bcmath, intl, pdo_mysql, zip, dom
+          extensions: mbstring, bcmath, intl, pdo_mysql, zip, dom, gd, xmlwriter, xmlreader
           coverage: none
       - uses: actions/setup-node@v4
         with:
@@ -32,6 +32,9 @@ jobs:
       - name: Build
         run: |
           composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
+          # mPDF ships 90 MB of fonts and OpenSpout its tests: keep only what the app uses (Vazirmatn is in resources/fonts)
+          find vendor/mpdf/mpdf/ttfonts -type f ! -name 'DejaVuSans*' -delete
+          rm -rf vendor/openspout/openspout/tests vendor/openspout/openspout/docs
           npm ci && npm run build && rm -rf node_modules
           echo "${GITHUB_SHA::7} $(date -u +%F)" > RELEASE
           tar czf /tmp/atlas.tgz --exclude=./.git --exclude=./.github --exclude=./.env --exclude=./tests --exclude=./phpunit.xml \

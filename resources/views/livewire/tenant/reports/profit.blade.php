@@ -1,5 +1,6 @@
 <div class="space-y-3 max-w-[760px]">
     <div class="flex flex-wrap gap-2 items-end">
+        <x-export-menu class="order-last ms-auto" :pdf="route('export.profit', ['format' => 'pdf', 'from' => substr($from, 0, 10), 'to' => substr($to, 0, 10)])" :excel="route('export.profit', ['format' => 'xlsx', 'from' => substr($from, 0, 10), 'to' => substr($to, 0, 10)])" />
         <label><span class="field-label">{{ __('From') }}</span><input type="date" wire:model.live="from" class="input w-auto num" dir="ltr"></label>
         <label><span class="field-label">{{ __('To') }}</span><input type="date" wire:model.live="to" class="input w-auto num" dir="ltr"></label>
         <div class="flex gap-1.5 flex-wrap">

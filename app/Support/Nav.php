@@ -43,7 +43,8 @@ class Nav
         return [
             ['group' => __('Money and balances'), 'items' => [
                 ['route' => 'reports.cash', 'icon' => 'cash', 'tone' => 'brand', 'label' => __('Cash'), 'text' => __('Cash in the till per currency, its value in dollars, and the money in and out of any day.'), 'can' => 'reports.view', 'figure' => 'cash'],
-                ['route' => 'reports.balances', 'icon' => 'chart', 'tone' => 'debit', 'label' => __('Debtors & creditors'), 'text' => __('Who owes you and whom you owe, in each currency, with totals.'), 'can' => 'reports.view', 'figure' => 'debtors'],
+                ['route' => 'reports.debtors', 'icon' => 'down', 'tone' => 'debit', 'label' => __('Debtors'), 'text' => __('Everyone who owes you, per currency, with a WhatsApp reminder.'), 'can' => 'reports.view', 'figure' => 'debtors'],
+                ['route' => 'reports.creditors', 'icon' => 'up', 'tone' => 'credit', 'label' => __('Creditors'), 'text' => __('Everyone you owe, per currency.'), 'can' => 'reports.view', 'figure' => 'creditors'],
                 ['route' => 'accounts.index', 'icon' => 'users', 'tone' => 'brand', 'label' => __('Account statements'), 'text' => __('Open any customer, saraf or bank and see every line with its running balance.'), 'can' => 'accounts.view', 'figure' => 'accounts'],
             ]],
             ['group' => __('Business'), 'items' => [
@@ -59,18 +60,24 @@ class Nav
         ];
     }
 
-    /** Cards of the Administration page. @return list<array> */
+    /** Cards of the Administration page, in groups. @return list<array{group:string, items:list<array>}> */
     public static function administration(): array
     {
         return [
-            ['route' => 'settings.company', 'icon' => 'building', 'tone' => 'brand', 'label' => __('Company'), 'text' => __('Name, logo, phone numbers, email, address and the language of the system.'), 'can' => 'settings.manage', 'figure' => null],
-            ['route' => 'settings.currencies', 'icon' => 'globe', 'tone' => 'accent', 'label' => __('Currencies & rates'), 'text' => __('The currencies you work with and today\'s rates against the dollar.'), 'can' => 'rates.manage', 'figure' => 'currencies'],
-            ['route' => 'settings.users', 'icon' => 'users', 'tone' => 'brand', 'label' => __('Users'), 'text' => __('Who can sign in, their role, and new passwords.'), 'can' => 'users.manage', 'figure' => 'users'],
-            ['route' => 'settings.roles', 'icon' => 'lock', 'tone' => 'debit', 'label' => __('Roles & permissions'), 'text' => __('What each role may see and do.'), 'can' => 'roles.manage', 'figure' => 'roles'],
-            ['route' => 'settings.grades', 'icon' => 'filter', 'tone' => 'muted', 'label' => __('Account grades'), 'text' => __('Groups for your accounts, used in lists and reports.'), 'can' => 'grades.manage', 'figure' => 'grades'],
-            ['route' => 'settings.activity', 'icon' => 'clock', 'tone' => 'muted', 'label' => __('Activity log'), 'text' => __('Sign-ins and every change to settings, users and rates.'), 'can' => 'users.manage', 'figure' => null],
-            ['route' => 'support', 'icon' => 'mail', 'tone' => 'credit', 'label' => __('Support'), 'text' => __('Ask Fida for help and read the answers; WhatsApp support.'), 'can' => null, 'figure' => null],
-            ['route' => 'profile', 'icon' => 'bell', 'tone' => 'accent', 'label' => __('My profile'), 'text' => __('Your name, password, language and the notifications you receive.'), 'can' => null, 'figure' => null],
+            ['group' => __('Company'), 'items' => [
+                ['route' => 'settings.company', 'icon' => 'building', 'tone' => 'brand', 'label' => __('Company'), 'text' => __('Name, logo, phone numbers, email, address and the language of the system.'), 'can' => 'settings.manage', 'figure' => null],
+                ['route' => 'settings.currencies', 'icon' => 'globe', 'tone' => 'accent', 'label' => __('Currencies & rates'), 'text' => __('The currencies you work with and today\'s rates against the dollar.'), 'can' => 'rates.manage', 'figure' => 'currencies'],
+                ['route' => 'settings.grades', 'icon' => 'filter', 'tone' => 'muted', 'label' => __('Account grades'), 'text' => __('Groups for your accounts, used in lists and reports.'), 'can' => 'grades.manage', 'figure' => 'grades'],
+            ]],
+            ['group' => __('People and security'), 'items' => [
+                ['route' => 'settings.users', 'icon' => 'users', 'tone' => 'brand', 'label' => __('Users'), 'text' => __('Who can sign in, their role, and new passwords.'), 'can' => 'users.manage', 'figure' => 'users'],
+                ['route' => 'settings.roles', 'icon' => 'lock', 'tone' => 'debit', 'label' => __('Roles & permissions'), 'text' => __('What each role may see and do.'), 'can' => 'roles.manage', 'figure' => 'roles'],
+                ['route' => 'settings.activity', 'icon' => 'clock', 'tone' => 'muted', 'label' => __('Activity log'), 'text' => __('Sign-ins and every change to settings, users and rates.'), 'can' => 'users.manage', 'figure' => null],
+            ]],
+            ['group' => __('You'), 'items' => [
+                ['route' => 'profile', 'icon' => 'bell', 'tone' => 'accent', 'label' => __('My profile'), 'text' => __('Your name, password, language and the notifications you receive.'), 'can' => null, 'figure' => null],
+                ['route' => 'support', 'icon' => 'mail', 'tone' => 'credit', 'label' => __('Support'), 'text' => __('Ask Fida for help and read the answers; WhatsApp support.'), 'can' => null, 'figure' => null],
+            ]],
         ];
     }
 
@@ -125,7 +132,7 @@ class Nav
     /** Icon of the current page, for the page header. */
     public static function icon(): string
     {
-        foreach ([...self::main(), ...array_merge(...array_column(self::reports(), 'items')), ...self::administration()] as $item) {
+        foreach ([...self::main(), ...array_merge(...array_column(self::reports(), 'items')), ...array_merge(...array_column(self::administration(), 'items'))] as $item) {
             if (request()->routeIs($item['route'])) {
                 return $item['icon'];
             }

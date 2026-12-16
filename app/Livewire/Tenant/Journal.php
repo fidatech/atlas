@@ -99,19 +99,30 @@ class Journal extends Component
         return ['day' => $day, 'prev' => $prev, 'rows' => $rows, 'usd' => $usd];
     }
 
+    /** The journal query, shared with the PDF and Excel exports. Keys: q, type, user, date, from, to, status. */
+    public static function filtered(array $f)
+    {
+        $q = trim((string) ($f['q'] ?? ''));
+        $from = ($f['date'] ?? '') ?: ($f['from'] ?? '');
+        $to = ($f['date'] ?? '') ?: ($f['to'] ?? '');
+
+        return Transaction::query()->withSummary()
+            ->where('status', ($f['status'] ?? 'posted') === 'voided' ? 'voided' : 'posted')
+            ->when(($f['type'] ?? '') !== '', fn ($w) => $w->where('type', $f['type']))
+            ->when(($f['user'] ?? '') !== '', fn ($w) => $w->where('created_by', $f['user']))
+            ->when($from !== '', fn ($w) => $w->where('posted_at', '>=', $from.' 00:00:00'))
+            ->when($to !== '', fn ($w) => $w->where('posted_at', '<=', $to.' 23:59:59'))
+            ->when($q !== '', fn ($w) => $w->where(fn ($w) => ctype_digit($q) ? $w->where('number', $q)->orWhere('description', 'like', "%{$q}%") : $w->where('description', 'like', "%{$q}%")))
+            ->orderByDesc('posted_at')->orderByDesc('id');
+    }
+
     public function render()
     {
         $canVoided = auth()->user()->can('transactions.view_voided');
         $q = trim($this->q);
 
-        $txs = Transaction::query()->withSummary()
-            ->where('status', $canVoided && $this->status === 'voided' ? 'voided' : 'posted')
-            ->when($this->type !== '', fn ($w) => $w->where('type', $this->type))
-            ->when($this->user !== '', fn ($w) => $w->where('created_by', $this->user))
-            ->when($this->date !== '', fn ($w) => $w->whereBetween('posted_at', [$this->date.' 00:00:00', $this->date.' 23:59:59']))
-            ->when($q !== '', fn ($w) => $w->where(fn ($w) => ctype_digit($q) ? $w->where('number', $q)->orWhere('description', 'like', "%{$q}%") : $w->where('description', 'like', "%{$q}%")))
-            ->orderByDesc('posted_at')->orderByDesc('id')
-            ->paginate(30);
+        $txs = self::filtered(['q' => $q, 'type' => $this->type, 'user' => $this->user, 'date' => $this->date,
+            'status' => $canVoided && $this->status === 'voided' ? 'voided' : 'posted'])->paginate(30);
 
         return view('livewire.tenant.journal', [
             'txs' => $txs,
