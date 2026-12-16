@@ -57,7 +57,7 @@
             <div class="px-4 py-3 border-b border-divider font-extrabold">{{ __('Recent rate changes') }}</div>
             @foreach ($history as $h)
                 <div class="flex justify-between px-4 py-2 border-b border-divider last:border-b-0 text-[13px]">
-                    <span class="num font-bold">{{ $h->currency?->code }}</span><span class="num">{{ money($h->rate, 4) }}</span><span class="num text-muted">{{ $h->effective_at->format('Y-m-d H:i') }}</span>
+                    <span class="num font-bold">{{ $h->currency?->code }}</span><span class="num">{{ money($h->rate, 4) }}</span><span class="num text-muted">{{ $h->effective_at->cal(true) }}</span>
                 </div>
             @endforeach
         </div>

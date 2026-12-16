@@ -1,6 +1,6 @@
 <div class="space-y-3">
     <div class="flex flex-wrap items-center gap-2">
-        <input type="date" wire:model.live="date" class="input w-auto num" dir="ltr">
+        <x-date-input model="date" live class="w-auto" />
         <x-export-menu :pdf="route('export.cash', ['format' => 'pdf', 'date' => $day])" :excel="route('export.cash', ['format' => 'xlsx', 'date' => $day])" />
     </div>
     <div class="rounded-[22px] bg-brand text-white p-5">
@@ -13,8 +13,8 @@
             <thead><tr>
                 <th>{{ __('Currency') }}</th>
                 <th class="text-end!">{{ __('In the till') }}</th>
-                <th class="text-end!">{{ __('In on :d', ['d' => $day]) }} ↑</th>
-                <th class="text-end!">{{ __('Out on :d', ['d' => $day]) }} ↓</th>
+                <th class="text-end!">{{ __('In on :d', ['d' => cal_date($day)]) }} ↑</th>
+                <th class="text-end!">{{ __('Out on :d', ['d' => cal_date($day)]) }} ↓</th>
                 <th class="text-end!">USD</th>
             </tr></thead>
             <tbody>

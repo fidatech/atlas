@@ -5,7 +5,7 @@
             <svg class="absolute -top-10 -end-10 w-48 h-48 opacity-[.12]" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#E8A33D" stroke-width="14"/></svg>
             <div class="flex items-center justify-between mb-3 relative">
                 <div>
-                    <div class="text-[13px] text-white/75 font-semibold">{{ now()->translatedFormat('l · j F') }}</div>
+                    <div class="text-[13px] text-white/75 font-semibold">{{ now()->translatedFormat('l') }} · {{ \App\Support\Cal::long(now()) }}</div>
                     <div class="font-extrabold text-[17px]">{{ __('Cash in hand') }}</div>
                 </div>
                 @if ($cash->count() > 3)

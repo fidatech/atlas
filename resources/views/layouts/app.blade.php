@@ -8,6 +8,8 @@
     $pageTitle = $title ?? __('Home');
     $quick = array_filter(Nav::quick(), fn ($q) => $user->can($q['can']));
     $showQuick = request()->routeIs('dashboard');
+    $tree = Nav::tree($pendingIn);
+    $subnav = collect($tree)->first(fn ($i) => isset($i['children']) && $i['open']);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}" data-msg-error="{{ __('That did not work. Please try again.') }}" data-msg-offline="{{ __('No internet. Check your connection and try again.') }}">
@@ -41,9 +43,17 @@
             <span class="min-w-0"><strong class="block text-[14px] truncate">{{ $user->name }}</strong><small class="block text-[12px] text-muted truncate" dir="ltr">{{ $user->email }}</small></span>
         </a>
         <ul class="sidebar-menu">
-            @foreach (Nav::tree($pendingIn) as $item)
+            @foreach ($tree as $item)
                 @if (isset($item['heading']))
                     <li class="menu-heading"><span>{{ $item['heading'] }}</span></li>
+                @elseif (isset($item['children']))
+                    {{-- one line in the menu; its pages are the tabs at the top of the page --}}
+                    <li class="menu-item {{ $item['open'] ? 'active' : '' }}">
+                        <a class="menu-link" href="{{ $item['children'][0]['url'] }}" wire:navigate @if ($item['open']) aria-current="page" @endif>
+                            <span class="menu-icon">{!! fa($item['icon']) !!}</span><span class="menu-text">{{ $item['label'] }}</span>
+                            @if (! empty($item['badge']))<span class="menu-badge num">{{ $item['badge'] }}</span>@endif
+                        </a>
+                    </li>
                 @elseif (isset($item['children']))
                     <li class="menu-item has-sub" x-data="{ open: {{ $item['open'] ? 'true' : 'false' }} }">
                         <button type="button" class="menu-link" @click="open = !open" :aria-expanded="open" aria-controls="menu-{{ $loop->index }}">
@@ -108,6 +118,19 @@
                         @endforeach
                     </div>
                 </div>
+                @php $calNow = \App\Support\Cal::current(); $calNames = ['gregorian' => __('Gregorian'), 'shamsi' => __('Hijri Shamsi'), 'qamari' => __('Hijri Qamari')]; @endphp
+                <div class="relative hidden sm:block" x-data="{ open: false }" @click.outside="open = false">
+                    <button type="button" @click="open = !open" class="h-10 px-2.5 rounded-[10px] bg-page hover:bg-brand-soft hover:text-brand flex items-center gap-1.5 text-[12.5px] font-bold" title="{{ __('Calendar') }}" :aria-expanded="open">
+                        {!! icon('clock', 'w-[17px] h-[17px]') !!}<span class="num" dir="ltr">{{ now()->cal() }}</span>
+                    </button>
+                    <div x-cloak x-show="open" x-transition class="absolute end-0 mt-2 w-56 card p-1.5 shadow-[0_14px_38px_rgba(18,28,45,.14)] z-50">
+                        <div class="px-3 pt-1.5 pb-1 text-[11px] font-extrabold text-muted uppercase">{{ __('Calendar') }}</div>
+                        @foreach ($calNames as $code => $label)
+                            <a href="{{ route('calendar', $code) }}" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13.5px] {{ $calNow === $code ? 'bg-brand-soft text-brand font-bold' : 'hover:bg-page' }}">
+                                <span>{{ $label }}</span><span class="num text-[12px] opacity-75" dir="ltr">{{ \App\Support\Cal::format(now(), false, $code) }}</span></a>
+                        @endforeach
+                    </div>
+                </div>
                 <livewire:tenant.bell />
                 <div class="relative hidden lg:block" x-data="{ open: false }" @click.outside="open = false">
                     <button type="button" @click="open = !open" class="w-10 h-10 rounded-full bg-brand-soft text-brand font-extrabold flex items-center justify-center" title="{{ $user->name }}">{{ mb_substr($user->name, 0, 1) }}</button>
@@ -137,22 +160,11 @@
             @php $until = $subscription->status === 'trial' ? $subscription->trial_ends_at : $subscription->ends_at; @endphp
             @if ($until && $until->lte(now()->addDays(10)))
                 <div class="flex items-center gap-2 px-4 lg:px-6 py-1.5 text-[12.5px] font-semibold bg-accent-soft text-accent-ink">
-                    {!! icon('clock', 'w-4 h-4') !!} {{ __('Your subscription ends on :date', ['date' => $until->format('Y-m-d')]) }}
+                    {!! icon('clock', 'w-4 h-4') !!} {{ __('Your subscription ends on :date', ['date' => $until->cal()]) }}
                 </div>
             @endif
         @endif
     </header>
-
-    {{-- Daily work, one row of buttons (every page on a computer, the home page on a phone) --}}
-    @if ($quick)
-        <nav class="{{ $showQuick ? 'hidden' : 'hidden lg:flex' }} gap-1.5 overflow-x-auto px-3 lg:px-6 py-2.5 bg-white border-b border-line print:hidden" aria-label="{{ __('Daily work') }}">
-            @foreach ($quick as $q)
-                <a href="{{ $q['url'] }}" wire:navigate class="shrink-0 flex items-center gap-2 h-10 ps-1.5 pe-3.5 rounded-[11px] border border-line bg-white hover:border-brand/40 hover:bg-page text-[13px] font-bold whitespace-nowrap">
-                    <x-tone-icon :icon="$q['icon']" :tone="$q['tone']" size="w-7 h-7" class="rounded-lg!" />{{ $q['label'] }}
-                </a>
-            @endforeach
-        </nav>
-    @endif
 
     <main id="main" tabindex="-1" class="flex-1 px-3 lg:px-6 pt-4 lg:pt-5 pb-28 lg:pb-8 w-full max-w-[1320px] mx-auto outline-none">
         {{-- On paper: the company and what this page is --}}
@@ -163,7 +175,7 @@
                 <div class="flex-1"><div class="font-extrabold text-[19px]">{{ $company }}</div>
                     @if (setting('company_address'))<div class="text-[12px]">{{ setting('company_address') }}</div>@endif
                     <div class="text-[12px] num" dir="ltr">{{ implode(' · ', array_filter(array_merge($ph, [setting('company_email')]))) }}</div></div>
-                <div class="text-end"><div class="font-extrabold text-[16px]">{{ $pageTitle }}</div><div class="text-[12px] num" dir="ltr">{{ now()->format('Y-m-d H:i') }}</div></div>
+                <div class="text-end"><div class="font-extrabold text-[16px]">{{ $pageTitle }}</div><div class="text-[12px] num" dir="ltr">{{ now()->cal(true) }}</div></div>
             </div>
         @endunless
         {{-- Page header (computers): icon, title, path, buttons --}}
@@ -185,6 +197,13 @@
         </div>
         @isset($subtitle)<p class="lg:hidden -mt-1 mb-3 text-[12.5px] text-muted">{{ $subtitle }}</p>@endisset
 
+        @if ($subnav)
+            <nav class="subnav print:hidden" aria-label="{{ $subnav['label'] }}">
+                @foreach ($subnav['children'] as $child)
+                    <a href="{{ $child['url'] }}" wire:navigate class="subnav-link" @if ($child['current']) aria-current="page" @endif>{{ $child['label'] }}</a>
+                @endforeach
+            </nav>
+        @endif
         @foreach ($announcements ?? [] as $an)
             <div x-data="{ hide: localStorage.getItem('an{{ $an->id }}') }" x-show="!hide" class="mb-4 flex items-start gap-3 px-4 py-3 rounded-[12px] border {{ ['info' => 'bg-brand-soft border-brand/20 text-brand', 'warning' => 'bg-accent-soft border-accent/40 text-accent-ink', 'danger' => 'bg-debit-soft border-debit/30 text-debit-ink'][$an->level] ?? '' }} print:hidden">
                 {!! icon('bell', 'w-5 h-5 shrink-0 mt-0.5') !!}

@@ -51,7 +51,7 @@ class WhatsApp
         } else {
             $lines[] = ($s['side'] === 'credit' ? __('Credit') : __('Debit')).': '.money($s['amount']).' '.$s['currency'];
         }
-        $lines[] = __('Date').': '.$tx->posted_at->format('Y-m-d H:i').' · #'.$tx->number;
+        $lines[] = __('Date').': '.$tx->posted_at->cal(true).' · #'.$tx->number;
         if ($tx->description) {
             $lines[] = __('Description').': '.$tx->description;
         }

@@ -6,11 +6,11 @@
         @if ($address)<div style="font-size:7.5pt;color:#56656B">{{ $address }}</div>@endif
         <div style="font-size:7.5pt;color:#56656B">{{ implode(' · ', array_map([\App\Support\Export\Pdf::class, 'ltr'], $phones)) }}</div>
         <div style="font-size:10.5pt;font-weight:bold;color:#0E4A5C;margin-top:1.5mm">{{ $title }} {{ \App\Support\Export\Pdf::ltr($number) }}</div>
-        <div style="font-size:7.5pt;color:#56656B">{{ \App\Support\Export\Pdf::ltr($tx->posted_at->format('Y-m-d H:i')) }}</div>
+        <div style="font-size:7.5pt;color:#56656B">{{ \App\Support\Export\Pdf::ltr($tx->posted_at->cal(true)) }}</div>
     </div>
 @else
     @include('exports._head')
-    <div style="text-align:{{ $end }};font-size:9pt;color:#56656B;margin-top:-2mm">{{ \App\Support\Export\Pdf::ltr($tx->posted_at->format('Y-m-d H:i')) }}</div>
+    <div style="text-align:{{ $end }};font-size:9pt;color:#56656B;margin-top:-2mm">{{ \App\Support\Export\Pdf::ltr($tx->posted_at->cal(true)) }}</div>
 @endif
 <table width="100%" style="margin:4mm 0"><tr><td style="background:{{ $soft }};text-align:center;padding:4mm">
     @if ($s['pair'])

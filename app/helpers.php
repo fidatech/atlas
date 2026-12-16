@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Setting;
+use App\Support\Cal;
 
 if (! function_exists('money')) {
     /**
@@ -41,6 +42,14 @@ if (! function_exists('icon')) {
     {
         // Stroke settings live on the outer <svg>: attributes on the sprite file do not reach a <use> copy.
         return '<svg class="'.e($class).'" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/icons.svg#'.e($name).'"/></svg>';
+    }
+}
+
+if (! function_exists('cal_date')) {
+    /** A stored (Gregorian) date in the user's calendar: "1405-09-25", with $time "1405-09-25 14:30". */
+    function cal_date(DateTimeInterface|string|null $date, bool $time = false): string
+    {
+        return Cal::format($date, $time);
     }
 }
 

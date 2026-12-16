@@ -25,7 +25,7 @@
             @foreach ($ticket->messages as $m)
                 <div class="flex {{ $m->side === 'client' ? 'justify-end' : 'justify-start' }}">
                     <div class="max-w-[85%] rounded-[14px] px-4 py-3 {{ $m->side === 'client' ? 'bg-brand text-white' : 'card' }}">
-                        <div class="text-[12px] font-bold {{ $m->side === 'client' ? 'text-white/80' : 'text-muted' }}">{{ $m->side === 'support' ? __('Fida support').' · '.$m->author : $m->author }} · <span class="num" dir="ltr">{{ $m->created_at?->format('Y-m-d H:i') }}</span></div>
+                        <div class="text-[12px] font-bold {{ $m->side === 'client' ? 'text-white/80' : 'text-muted' }}">{{ $m->side === 'support' ? __('Fida support').' · '.$m->author : $m->author }} · <span class="num" dir="ltr">{{ $m->created_at?->cal(true) }}</span></div>
                         <div class="mt-1 text-[14px] whitespace-pre-line">{{ $m->body }}</div>
                     </div>
                 </div>

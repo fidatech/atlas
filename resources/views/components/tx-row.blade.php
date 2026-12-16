@@ -23,6 +23,6 @@
         @else
             <span class="block num font-extrabold text-[14px] {{ $credit ? 'text-credit' : 'text-debit' }}">{{ bccomp($s['amount'], '0', 4) === 0 ? '' : ($credit ? '+' : '−') }}{{ money($s['amount']) }} <span class="text-[11.5px] font-bold">{{ $s['currency'] }}</span></span>
         @endif
-        <span class="block text-[11.5px] text-muted num">{{ $showDate ? $tx->posted_at->format('Y-m-d H:i') : $tx->posted_at->format('H:i') }}</span>
+        <span class="block text-[11.5px] text-muted num">{{ $showDate ? $tx->posted_at->cal(true) : $tx->posted_at->format('H:i') }}</span>
     </span>
 </a>

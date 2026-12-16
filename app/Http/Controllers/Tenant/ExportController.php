@@ -46,7 +46,7 @@ class ExportController extends Controller
     /** One table → PDF or Excel. $cols: [label, align, width%]; numbers in $rows are decimal strings. */
     private function table(string $format, string $title, array $meta, array $cols, array $rows, ?array $foot, array $numeric, bool $landscape = false): Response
     {
-        $name = $title.' '.now()->format('Y-m-d');
+        $name = $title.' '.now()->cal();
         abort_if($format === 'xlsx' && ! class_exists(\ZipArchive::class), 503, 'zip');
         abort_if($format === 'pdf' && ! extension_loaded('mbstring'), 503, 'pdf');
         if ($format === 'xlsx') {
@@ -90,13 +90,13 @@ class ExportController extends Controller
         foreach ($data['lines'] as $l) {
             $cr = bcadd($cr, (string) $l->credit, 4);
             $dr = bcadd($dr, (string) $l->debit, 4);
-            $rows[] = [substr((string) $l->posted_at, 0, 16), $l->number, __('tx.'.$l->type), $l->description, $l->credit, $l->debit, $l->balance];
+            $rows[] = [cal_date($l->posted_at, true), $l->number, __('tx.'.$l->type), $l->description, $l->credit, $l->debit, $l->balance];
         }
         $closing = $data['closing'];
         $meta = [
             __('Account').': '.$account->name.' · #'.$account->number.($account->phone ? ' · '.$account->phone : ''),
             __('Currency').': '.$currency->code.' — '.$currency->name(),
-            __('Period').': '.($request->query('from') ?: '…').' → '.($request->query('to') ?: now()->toDateString()),
+            __('Period').': '.(cal_date($request->query('from')) ?: '…').' → '.cal_date($request->query('to') ?: now()),
             __('Closing balance').': '.money(ltrim($closing, '-')).' '.$currency->code.(bccomp($closing, '0', 4) === 0 ? '' : ' ('.(bccomp($closing, '0', 4) > 0 ? __('Credit') : __('Debit')).')'),
         ];
 
@@ -118,7 +118,7 @@ class ExportController extends Controller
             $s = $tx->summary();
             $credit = $s['side'] === 'credit';
             $rows[] = [
-                $tx->posted_at->format('Y-m-d H:i'), $tx->number, __('tx.'.$tx->type),
+                $tx->posted_at->cal(true), $tx->number, __('tx.'.$tx->type),
                 ($s['account']?->name ?? '—').($s['other'] ? ' → '.$s['other']->name : ''),
                 $s['pair'] ? trim(money($s['pair']['in']).' '.$s['pair']['in_currency'].' → '.money($s['pair']['out']).' '.$s['pair']['out_currency'].' '.$tx->description) : $tx->description,
                 $s['pair'] ? '' : $s['currency'],
@@ -126,7 +126,7 @@ class ExportController extends Controller
                 $s['pair'] || $credit ? '' : $s['amount'],
             ];
         }
-        $meta = [__('Period').': '.(($f['date'] ?? '') ?: (($f['from'] ?? '…').' → '.($f['to'] ?? now()->toDateString()))), __('Transactions').': '.count($rows)];
+        $meta = [__('Period').': '.(cal_date($f['date'] ?? '') ?: ((cal_date($f['from'] ?? '') ?: '…').' → '.cal_date(($f['to'] ?? '') ?: now()))), __('Transactions').': '.count($rows)];
 
         return $this->table($format, __('Journal'), $meta, [
             [__('Date'), 'l', 13], ['#', 'l', 6], [__('Type'), 'l', 10], [__('Account'), 'l', 20], [__('Description'), 'l', 23], [__('Currency'), 'l', 6], [__('Credit'), 'r', 11], [__('Debit'), 'r', 11],
@@ -158,7 +158,7 @@ class ExportController extends Controller
         $d = Cash::compute($request->query('date') ?: now()->toDateString());
         $rows = $d['rows']->map(fn ($r) => [$r['currency']->code, $r['currency']->name(), $r['balance'], $r['in'], $r['out'], $r['usd']])->all();
 
-        return $this->table($format, __('Cash'), [__('Date').': '.$d['day']], [
+        return $this->table($format, __('Cash'), [__('Date').': '.cal_date($d['day'])], [
             [__('Currency'), 'l', 10], [__('Name'), 'l', 22], [__('In the till'), 'r', 18], [__('In').' ↑', 'r', 16], [__('Out').' ↓', 'r', 16], ['USD', 'r', 18],
         ], $rows, ['', __('Total'), '', '', '', $d['totalUsd']], [2, 3, 4, 5]);
     }
@@ -180,7 +180,7 @@ class ExportController extends Controller
             $rows[] = [__('Expenses').': '.($p['expenseAccounts'][$id]->name ?? ''), '', $usd];
         }
 
-        return $this->table($format, __('Profit & loss'), [__('Period').': '.$from.' → '.$to, __('All amounts in US dollars')], [
+        return $this->table($format, __('Profit & loss'), [__('Period').': '.cal_date($from).' → '.cal_date($to), __('All amounts in US dollars')], [
             [__('Description'), 'l', 56], [__('Income'), 'r', 22], [__('Expenses'), 'r', 22],
         ], $rows, [__('Net profit'), $p['net'], ''], [1, 2]);
     }

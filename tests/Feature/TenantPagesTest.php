@@ -12,6 +12,7 @@ use App\Models\Subscription;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Ledger\Posting;
+use App\Support\Cal;
 use App\Support\Countries;
 use App\Support\WhatsApp;
 use Illuminate\Http\UploadedFile;
@@ -139,6 +140,38 @@ class TenantPagesTest extends TestCase
         $this->assertNull(Countries::normalize(' '));
         $this->assertSame('ae', Countries::isoFor('+971 50 123'));
         $this->assertSame('93700111222', WhatsApp::number('0700111222'));
+    }
+
+    public function test_dates_show_in_the_calendar_the_user_chose(): void
+    {
+        $this->assertSame([1405, 9, 25], Cal::toShamsi(2026, 12, 16));
+        $this->assertSame([1405, 1, 1], Cal::toShamsi(2026, 3, 21));
+        $this->assertSame([1403, 12, 30], Cal::toShamsi(2025, 3, 20));
+        $this->assertSame([1448, 7, 6], Cal::toQamari(2026, 12, 16));
+        $this->assertSame('1405-09-25 14:30', Cal::format('2026-12-16 14:30:00', true, 'shamsi'));
+
+        $this->as('owner@test.af');
+        Cal::forget();
+        $today = now();
+        $this->get($this->base.'/journal')->assertOk()->assertSee($today->format('Y-m-d'))->assertSee('type="date"', false);
+        $this->get($this->base.'/calendar/shamsi')->assertRedirect();
+        $this->get($this->base.'/calendar/martian')->assertNotFound();
+        Cal::forget();
+        auth()->forgetGuards();
+        $this->as('owner@test.af');
+        $shamsi = Cal::format($today, false, 'shamsi');
+        $this->get($this->base.'/journal')->assertOk()->assertSee($shamsi)->assertSee('calDate(', false)->assertDontSee('type="date"', false);
+        $this->get($this->base.'/entry')->assertOk()->assertSee('calDate(', false);
+        Cal::forget();
+    }
+
+    public function test_the_menu_has_one_line_per_group_and_tabs_on_the_page(): void
+    {
+        $this->as('owner@test.af');
+        $page = $this->get($this->base.'/journal')->assertOk();
+        $page->assertSee('class="subnav', false)->assertSee(__('Transfer'))->assertDontSee('menu-sublink', false);
+        $this->get($this->base.'/settings/users')->assertOk()->assertSee('class="subnav', false)->assertSee(__('Roles & permissions'));
+        $this->get($this->base.'/')->assertOk()->assertDontSee('class="subnav', false);
     }
 
     public function test_hub_pages_show_only_the_cards_the_user_may_open(): void

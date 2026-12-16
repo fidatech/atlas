@@ -50,8 +50,8 @@
             <button type="button" @click="dates = !dates" class="btn-ghost btn-sm px-2.5" :class="dates && 'ring-2 ring-brand'" title="{{ __('Dates') }}">{!! icon('filter', 'w-[18px] h-[18px]') !!}<span class="hidden sm:inline">{{ __('Dates') }}</span></button>
         </div>
         <div x-cloak x-show="dates" class="flex gap-2 items-end">
-            <label class="flex-1 sm:flex-none"><span class="field-label">{{ __('From') }}</span><input type="date" wire:model.live="from" class="input h-10 text-[13px] num" dir="ltr"></label>
-            <label class="flex-1 sm:flex-none"><span class="field-label">{{ __('To') }}</span><input type="date" wire:model.live="to" class="input h-10 text-[13px] num" dir="ltr"></label>
+            <label class="flex-1 sm:flex-none"><span class="field-label">{{ __('From') }}</span><x-date-input model="from" live :clear="false" /></label>
+            <label class="flex-1 sm:flex-none"><span class="field-label">{{ __('To') }}</span><x-date-input model="to" live :clear="false" /></label>
             @if ($from || $to)<button type="button" wire:click="clearDates" class="btn-ghost btn-sm h-10">{!! icon('x', 'w-4 h-4') !!}</button>@endif
         </div>
     </section>
@@ -68,7 +68,7 @@
         <div class="text-end text-[12.5px]">
             <div class="font-extrabold text-[15px]">{{ __('Account statement') }}</div>
             <div>{{ $account->name }} (#{{ $account->number }})</div>
-            <div>{{ $cur?->name() }} · <span class="num">{{ now()->format('Y-m-d H:i') }}</span></div>
+            <div>{{ $cur?->name() }} · <span class="num">{{ now()->cal(true) }}</span></div>
         </div>
     </div>
 
@@ -78,7 +78,7 @@
             @foreach ($lines->groupBy(fn ($l) => substr($l->posted_at, 0, 10)) as $day => $dayLines)
                 <div class="card overflow-hidden">
                     <div class="flex items-center justify-between px-4 py-2 bg-[#F6F9FA] border-b border-divider text-[12.5px]">
-                        <span class="font-bold">{{ \Illuminate\Support\Carbon::parse($day)->isToday() ? __('Today') : (\Illuminate\Support\Carbon::parse($day)->isYesterday() ? __('Yesterday') : $day) }}</span>
+                        <span class="font-bold">{{ \Illuminate\Support\Carbon::parse($day)->isToday() ? __('Today') : (\Illuminate\Support\Carbon::parse($day)->isYesterday() ? __('Yesterday') : cal_date($day)) }}</span>
                         <span class="text-muted">{{ __('Balance') }}: <x-amount :value="$dayLines->first()->balance" :arrow="false" class="text-[12.5px]" /></span>
                     </div>
                     @foreach ($dayLines as $l)
@@ -126,7 +126,7 @@
                 <tbody>
                 @foreach ($lines as $l)
                     <tr class="hover:bg-[#F8FAFB] group">
-                        <td class="num text-muted whitespace-nowrap">{{ substr($l->posted_at, 0, 10) }}<span class="block text-[11.5px]">{{ substr($l->posted_at, 11, 5) }}</span></td>
+                        <td class="num text-muted whitespace-nowrap">{{ cal_date($l->posted_at) }}<span class="block text-[11.5px]">{{ substr($l->posted_at, 11, 5) }}</span></td>
                         <td class="num text-muted">{{ $l->number }}</td>
                         <td>
                             <div class="font-semibold">{{ $l->description ?: __('tx.'.$l->type) }}</div>

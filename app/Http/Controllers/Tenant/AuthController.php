@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\SetLocale;
+use App\Support\Cal;
 use App\Support\Central\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +41,15 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    /** The calendar this user reads and types dates in: gregorian, shamsi or qamari. */
+    public function calendar(Request $request, string $calendar): RedirectResponse
+    {
+        abort_unless(in_array($calendar, Cal::ALL, true), 404);
+        $request->user()?->forceFill(['calendar' => $calendar])->save();
+
+        return back();
     }
 
     public function language(Request $request, string $locale): RedirectResponse

@@ -16,7 +16,7 @@
                 <span class="flex-1 min-w-0">
                     <span class="block text-[14px] font-bold">{{ $n['title'] }}</span>
                     @if ($n['body'])<span class="block text-[13px] text-muted">{{ $n['body'] }}</span>@endif
-                    <span class="block text-[12px] text-muted num">{{ $n['at']->format('Y-m-d H:i') }} · {{ $n['at']->diffForHumans() }}</span>
+                    <span class="block text-[12px] text-muted num">{{ $n['at']->cal(true) }} · {{ $n['at']->diffForHumans() }}</span>
                 </span>
                 @unless ($n['read'])<span class="w-2.5 h-2.5 rounded-full bg-debit mt-2 shrink-0"></span>@endunless
             </button>

@@ -61,11 +61,11 @@
                 </label>
             @endif
 
-            <x-field :label="__('Description')" for="description">
+            <x-field :label="__('Description')" for="description" wide>
                 <input id="description" wire:model="description" class="input" placeholder="{{ __('e.g. by hand of …, receipt …') }}">
             </x-field>
-            <x-field :label="__('Date and time')" for="date" error="date">
-                <input id="date" type="datetime-local" wire:model="date" class="input num" dir="ltr">
+            <x-field :label="__('Date and time')" for="date" error="date" wide>
+                <x-date-input model="date" id="date" time class="w-full" />
             </x-field>
         </div>
     </x-form-card>
