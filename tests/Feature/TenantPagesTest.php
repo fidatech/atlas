@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Tenant\Accounts\Form;
+use App\Livewire\Tenant\Dashboard;
 use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Settings\Company;
 use App\Models\Account;
@@ -103,6 +104,31 @@ class TenantPagesTest extends TestCase
                     return $usd['today']['cr'] === '100.0000' && $usd['today']['dr'] === '10.0000'
                         && $usd['prev']['dr'] === '40.0000' && $usd['diff']['bal'] === '130.0000';
                 });
+        });
+    }
+
+    public function test_dashboard_filters_by_period_and_currency(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $usd = Currency::where('code', 'USD')->first();
+            $a = Account::where('number', 2)->first();
+            app(Posting::class)->entry($a, $usd, '40', 'debit', true, 'older', now()->subDays(3)->setTime(10, 0));
+
+            Livewire::test(Dashboard::class)
+                ->set('currency', (string) $usd->id)
+                ->assertViewHas('days', fn ($d) => count($d) === 7)
+                ->assertViewHas('totalCr', 100.0)
+                ->assertViewHas('totalDr', 50.0)      // 40 three days ago and 10 sold today
+                ->assertViewHas('owe', fn ($o) => $o['credit']['n'] >= 1)
+                ->assertSee(__('Credit and debit, day by day'))
+                ->set('period', 'today')
+                ->assertViewHas('days', fn ($d) => count($d) === 1)
+                ->assertViewHas('totalDr', 10.0)
+                ->assertViewHas('txCount', 2)         // an incoming hawala is not in the books until it is paid
+                ->set('from', now()->subDays(400)->toDateString())
+                ->assertSet('period', 'custom')
+                ->assertViewHas('days', fn ($d) => count($d) <= 94);
         });
     }
 
