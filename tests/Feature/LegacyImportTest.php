@@ -37,6 +37,11 @@ class LegacyImportTest extends TestCase
     protected function tearDown(): void
     {
         Tenant::find(self::TENANT)?->delete();
+        // Re-imports keep the previous data in <db>_before_<time>; drop those too.
+        $like = str_replace('_', '\\_', config('tenancy.database.prefix').self::TENANT).'\\_%';
+        foreach (DB::select('SELECT schema_name AS n FROM information_schema.schemata WHERE schema_name LIKE ?', [$like]) as $row) {
+            DB::statement("DROP DATABASE `{$row->n}`");
+        }
         parent::tearDown();
     }
 
