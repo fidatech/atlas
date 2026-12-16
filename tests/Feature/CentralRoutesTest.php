@@ -6,6 +6,13 @@ use Tests\TestCase;
 
 class CentralRoutesTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // the website reads plans from the central database
+        $this->artisan('migrate', ['--force' => true]);
+    }
+
     public function test_central_domain_has_the_website_and_the_control_panel(): void
     {
         $this->get('http://localhost/')->assertOk();
