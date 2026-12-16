@@ -1,31 +1,46 @@
-<div class="space-y-3">
-    <div class="grid grid-cols-2 sm:grid-cols-[1fr_150px_150px_auto] gap-2 print:hidden">
-        <div class="relative col-span-2 sm:col-span-1">
-            <input type="search" wire:model.live.debounce.400ms="q" class="input ps-10" placeholder="{{ __('Number or description') }}">
-            <span class="absolute inset-y-0 start-3 flex items-center text-muted pointer-events-none">{!! icon('search', 'w-[18px] h-[18px]') !!}</span>
+@php
+    $today = now()->toDateString();
+    $quick = $from === $today && $to === $today ? 'today' : ($from === '' && $to === '' ? 'all' : '');
+@endphp
+<div class="space-y-3 lg:space-y-4">
+    {{-- filters: search, dates, currency, account, type, user --}}
+    <section class="card print:hidden" aria-label="{{ __('Filters') }}">
+        <div class="flex flex-wrap items-center gap-2.5 p-3 border-b border-divider">
+            <label class="relative flex-1 min-w-[220px]">
+                <span class="sr-only">{{ __('Search') }}</span>
+                <input type="search" wire:model.live.debounce.400ms="q" class="input ps-10 h-[42px]" placeholder="{{ __('Search: account, description, amount, currency, date or number') }}">
+                <span class="absolute inset-y-0 start-3 flex items-center text-muted pointer-events-none">{!! icon('search', 'w-[18px] h-[18px]') !!}</span>
+            </label>
+            @if ($canVoided)
+                <div class="seg w-full sm:w-[230px]">
+                    <button type="button" wire:click="$set('status', 'posted')" class="seg-item" aria-pressed="{{ $status === 'posted' ? 'true' : 'false' }}">{{ __('Active') }}</button>
+                    <button type="button" wire:click="$set('status', 'voided')" class="seg-item" aria-pressed="{{ $status === 'voided' ? 'true' : 'false' }}">{{ __('Deleted') }}</button>
+                </div>
+            @endif
+            <x-export-menu :pdf="route('export.journal', ['format' => 'pdf'] + $export)" :excel="route('export.journal', ['format' => 'xlsx'] + $export)" />
         </div>
-        <select wire:model.live="type" class="select">
-            <option value="">{{ __('All types') }}</option>
-            @foreach ($types as $t)<option value="{{ $t }}">{{ __('tx.'.$t) }}</option>@endforeach
-        </select>
-        <select wire:model.live="user" class="select">
-            <option value="">{{ __('All users') }}</option>
-            @foreach ($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach
-        </select>
-        <x-date-input model="date" live class="col-span-2 sm:col-span-1" />
-    </div>
-    @php $ex = array_filter(['q' => $q, 'type' => $type, 'user' => $user, 'date' => $date, 'status' => $status === 'voided' ? 'voided' : null]); @endphp
-    <div class="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        @if ($canVoided)
-            <div class="seg w-full sm:w-[300px]">
-                <button type="button" wire:click="$set('status', 'posted')" class="seg-item" aria-pressed="{{ $status === 'posted' ? 'true' : 'false' }}">{{ __('Active') }}</button>
-                <button type="button" wire:click="$set('status', 'voided')" class="seg-item" aria-pressed="{{ $status === 'voided' ? 'true' : 'false' }}">{{ __('Deleted') }}</button>
+        <div class="p-3">
+            <div class="grid grid-cols-2 lg:grid-cols-[auto_auto_minmax(0,1fr)] gap-2.5 items-end">
+                <div class="max-lg:col-span-2"><span class="field-label">{{ __('From date') }}</span><x-date-input model="from" live class="w-full" /></div>
+                <div class="max-lg:col-span-2"><span class="field-label">{{ __('To date') }}</span><x-date-input model="to" live class="w-full" /></div>
+                <div class="max-lg:col-span-2" wire:key="jacc-{{ $account ?: 'none' }}"><x-account-picker wire:model.live="account" :selected="$pickedAccount" :label="__('Account')" /></div>
             </div>
-        @else
-            <span></span>
-        @endif
-        <x-export-menu :pdf="route('export.journal', ['format' => 'pdf'] + $ex)" :excel="route('export.journal', ['format' => 'xlsx'] + $ex)" />
-    </div>
+            <div class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 items-end mt-2.5">
+                <label><span class="field-label">{{ __('Currency') }}</span>
+                    <select wire:model.live="currency" class="select num"><option value="">{{ __('All') }}</option>@foreach ($currencies as $c)<option value="{{ $c->id }}">{{ $c->code }}</option>@endforeach</select></label>
+                <label><span class="field-label">{{ __('Transaction type') }}</span>
+                    <select wire:model.live="type" class="select"><option value="">{{ __('All types') }}</option>@foreach ($types as $t)<option value="{{ $t }}">{{ __('tx.'.$t) }}</option>@endforeach</select></label>
+                <label class="max-lg:col-span-2"><span class="field-label">{{ __('User') }}</span>
+                    <select wire:model.live="user" class="select"><option value="">{{ __('All users') }}</option>@foreach ($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></label>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+                @foreach (['today' => __('Today'), 'yesterday' => __('Yesterday'), 'week' => __('7 days'), 'month' => __('This month'), 'all' => __('All dates')] as $k => $label)
+                    <button type="button" wire:click="period('{{ $k }}')" class="chip h-7 px-2.5 border {{ $quick === $k ? 'bg-brand text-white border-brand' : 'bg-white border-line text-ink hover:border-brand/50' }}">{{ $label }}</button>
+                @endforeach
+                @if ($active)<button type="button" wire:click="clearFilters" class="chip h-7 px-2.5 text-debit hover:bg-debit-soft ms-auto">{!! icon('x', 'w-3.5 h-3.5') !!} {{ __('Clear filters') }} <span class="num">({{ $active }})</span></button>@endif
+            </div>
+        </div>
+    </section>
 
     {{-- Totals: جمع, بنام and balance of the customers on the day and the day before, and the difference --}}
     @php
@@ -88,29 +103,91 @@
         <p class="text-[12px] text-muted">{{ __('Credit and debit of customers, sarafs and banks. Balance = credit − debit. In the difference, ↑ means more than the day before, ↓ less.') }}</p>
     </section>
 
-    <div class="card overflow-hidden" wire:loading.class="opacity-60">
-        @forelse ($txs as $tx)
-            <div class="flex items-stretch" wire:key="tx-{{ $tx->id }}">
-                <div class="flex-1 min-w-0"><x-tx-row :tx="$tx" :show-date="true" /></div>
-                <div class="flex items-center gap-0.5 pe-2 border-b border-divider print:hidden">
-                    @if ($tx->status === 'posted' && \App\Support\WhatsApp::accountOf($tx))
-                        <a href="{{ route('tx.whatsapp', $tx) }}" target="_blank" rel="noopener" class="act-btn text-credit hover:bg-credit-soft" title="{{ __('Send on WhatsApp') }}" aria-label="{{ __('Send on WhatsApp') }} #{{ $tx->number }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>
-                    @else
-                        <span class="act-btn max-sm:hidden" aria-hidden="true"></span>
-                    @endif
-                    <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn hover:text-brand hover:bg-brand-soft" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
-                    @can('transactions.void')
-                        @if ($tx->status === 'posted')
-                            <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn hover:text-debit hover:bg-debit-soft" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
-                        @elseif (! str_starts_with((string) $tx->void_reason, 'edited'))
-                            <button type="button" wire:click="restore({{ $tx->id }})" class="act-btn hover:text-credit hover:bg-credit-soft" title="{{ __('Restore') }}" aria-label="{{ __('Restore') }} #{{ $tx->number }}">{!! icon('undo', 'w-4 h-4') !!}</button>
-                        @endif
-                    @endcan
-                </div>
+    <section class="card overflow-hidden" wire:loading.class="opacity-60">
+        <div class="card-header py-2.5! flex-wrap gap-y-2 print:hidden">
+            <h2 class="card-title">{{ __('Transactions') }} <span class="num text-muted text-[13px] font-semibold">({{ number_format($txs->total()) }})</span></h2>
+            <label class="flex items-center gap-2 text-[12.5px] font-semibold text-muted">{{ __('Rows') }}
+                <select wire:model.live="per" class="select h-9 w-[92px] num" aria-label="{{ __('Rows on a page') }}">
+                    <option value="25">25</option><option value="50">50</option><option value="100">100</option><option value="all">{{ __('All') }}</option>
+                </select>
+            </label>
+        </div>
+        @if ($txs->isEmpty())
+            <div class="px-4 py-14 text-center text-muted">{{ __('No transactions found.') }}</div>
+        @else
+            <div class="overflow-x-auto max-lg:hidden">
+                <table class="t">
+                    <thead><tr>
+                        <th class="w-[70px]">#</th><th>{{ __('Date') }}</th><th>{{ __('Account') }}</th><th>{{ __('Type') }}</th><th>{{ __('Description') }}</th>
+                        <th class="text-end text-credit!">{{ __('Credit') }}</th><th class="text-end text-debit!">{{ __('Debit') }}</th><th>{{ __('User') }}</th><th class="w-[120px] print:hidden"></th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach ($txs as $tx)
+                            @php $s = $tx->summary(); $isCr = $s['side'] === 'credit'; $voided = $tx->status === 'voided'; @endphp
+                            <tr wire:key="tx-{{ $tx->id }}" class="hover:bg-[#F8FAFB] {{ $voided ? 'opacity-60' : '' }}">
+                                <td class="num text-muted">{{ $tx->number }}</td>
+                                <td class="num whitespace-nowrap" dir="ltr">{{ $tx->posted_at->cal() }} <span class="text-muted text-[12px]">{{ $tx->posted_at->format('H:i') }}</span></td>
+                                <td class="font-bold {{ $voided ? 'line-through' : '' }}">
+                                    @if ($s['account'] && ! $s['account']->is_system)
+                                        <a href="{{ route('accounts.show', $s['account']) }}" wire:navigate class="hover:text-brand">{{ $s['account']->name }}</a>
+                                    @else
+                                        {{ $s['account']?->name ?? '—' }}
+                                    @endif
+                                    @if ($s['other'])<span class="text-muted font-semibold"> → {{ $s['other']->name }}</span>@endif
+                                </td>
+                                <td><span class="chip whitespace-nowrap {{ $tx->type === 'deposit' ? 'bg-credit-soft text-credit-ink' : (in_array($tx->type, ['withdrawal', 'expense'], true) ? 'bg-debit-soft text-debit-ink' : 'bg-brand-soft text-brand') }}">{{ __('tx.'.$tx->type) }}</span></td>
+                                <td class="text-muted max-w-[260px]">{{ $tx->description }}</td>
+                                @if ($s['pair'])
+                                    <td class="text-end num font-extrabold text-credit">{{ money($s['pair']['in']) }} <span class="text-[11px]">{{ $s['pair']['in_currency'] }}</span></td>
+                                    <td class="text-end num font-extrabold text-debit">{{ money($s['pair']['out']) }} <span class="text-[11px]">{{ $s['pair']['out_currency'] }}</span></td>
+                                @else
+                                    <td class="text-end num font-extrabold text-credit">@if ($isCr){{ money($s['amount']) }} <span class="text-[11px]">{{ $s['currency'] }}</span>@endif</td>
+                                    <td class="text-end num font-extrabold text-debit">@if (! $isCr){{ money($s['amount']) }} <span class="text-[11px]">{{ $s['currency'] }}</span>@endif</td>
+                                @endif
+                                <td class="text-muted text-[12.5px] whitespace-nowrap">{{ $tx->creator?->name }}</td>
+                                <td class="print:hidden"><div class="flex justify-end gap-0.5 -my-1.5">
+                                    @if (! $voided && \App\Support\WhatsApp::accountOf($tx))
+                                        <a href="{{ route('tx.whatsapp', $tx) }}" target="_blank" rel="noopener" class="act-btn text-credit hover:bg-credit-soft" title="{{ __('Send on WhatsApp') }}" aria-label="{{ __('Send on WhatsApp') }} #{{ $tx->number }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>
+                                    @endif
+                                    <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn hover:text-brand hover:bg-brand-soft" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
+                                    @can('transactions.void')
+                                        @if (! $voided)
+                                            <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn hover:text-debit hover:bg-debit-soft" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
+                                        @elseif (! str_starts_with((string) $tx->void_reason, 'edited'))
+                                            <button type="button" wire:click="restore({{ $tx->id }})" class="act-btn hover:text-credit hover:bg-credit-soft" title="{{ __('Restore') }}" aria-label="{{ __('Restore') }} #{{ $tx->number }}">{!! icon('undo', 'w-4 h-4') !!}</button>
+                                        @endif
+                                    @endcan
+                                </div></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-        @empty
-            <div class="px-4 py-12 text-center text-muted">{{ __('No transactions found.') }}</div>
-        @endforelse
+            <div class="lg:hidden">
+                @foreach ($txs as $tx)
+                    <div class="flex items-stretch" wire:key="txm-{{ $tx->id }}">
+                        <div class="flex-1 min-w-0"><x-tx-row :tx="$tx" :show-date="true" /></div>
+                        <div class="flex items-center gap-0.5 pe-2 border-b border-divider">
+                            @if ($tx->status === 'posted' && \App\Support\WhatsApp::accountOf($tx))
+                                <a href="{{ route('tx.whatsapp', $tx) }}" target="_blank" rel="noopener" class="act-btn text-credit" aria-label="{{ __('Send on WhatsApp') }} #{{ $tx->number }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>
+                            @endif
+                            <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
+                            @can('transactions.void')
+                                @if ($tx->status === 'posted')
+                                    <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
+                                @elseif (! str_starts_with((string) $tx->void_reason, 'edited'))
+                                    <button type="button" wire:click="restore({{ $tx->id }})" class="act-btn" aria-label="{{ __('Restore') }} #{{ $tx->number }}">{!! icon('undo', 'w-4 h-4') !!}</button>
+                                @endif
+                            @endcan
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </section>
+    <div class="flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <span class="text-[12.5px] text-muted num">@if ($txs->total()){{ __('Showing :from–:to of :total', ['from' => number_format($txs->firstItem()), 'to' => number_format($txs->lastItem()), 'total' => number_format($txs->total())]) }}@endif
+            @if ($per === 'all' && $txs->hasPages()) · {{ __('“All” shows up to :n rows on a page.', ['n' => number_format(\App\Livewire\Tenant\Journal::ALL_ROWS)]) }}@endif</span>
+        {{ $txs->onEachSide(1)->links('components.pager') }}
     </div>
-    <div class="flex justify-end">{{ $txs->onEachSide(1)->links('components.pager') }}</div>
 </div>

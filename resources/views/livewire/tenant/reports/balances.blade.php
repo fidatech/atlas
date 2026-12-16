@@ -1,32 +1,33 @@
 @php
     $side = $debtors ? 'debtors' : 'creditors';
     $tone = $debtors ? 'debit' : 'credit';
-    $q = ['c' => $cur?->id, 'grade' => $grade ?: null, 'q' => $this->q ?: null];
+    $q = array_filter(['c' => $cur?->id, 'grade' => $grade ?: null, 'q' => $this->q ?: null]);
 @endphp
 <div class="space-y-4">
     <x-slot:actions>
-        <a href="{{ route($debtors ? 'reports.creditors' : 'reports.debtors', ['c' => $cur?->id]) }}" wire:navigate class="btn-ghost btn-sm h-10">{!! icon($debtors ? 'up' : 'down', 'w-4 h-4') !!} {{ $debtors ? __('Creditors') : __('Debtors') }}</a>
+        <a href="{{ route($debtors ? 'reports.creditors' : 'reports.debtors') }}" wire:navigate class="btn-ghost btn-sm h-10">{!! icon($debtors ? 'up' : 'down', 'w-4 h-4') !!} {{ $debtors ? __('Creditors') : __('Debtors') }}</a>
     </x-slot:actions>
 
     {{-- Summary --}}
-    <div class="grid sm:grid-cols-3 gap-3 print:hidden">
+    <div class="grid grid-cols-2 gap-3 print:hidden">
         <div class="card p-4 border-s-4 {{ $debtors ? 'border-s-debit' : 'border-s-credit' }}">
-            <div class="text-[12.5px] font-semibold text-muted">{{ $debtors ? __('They owe us') : __('We owe them') }} · {{ $cur?->code }}</div>
-            <div class="num font-extrabold text-[24px] text-{{ $tone }} mt-0.5">{{ money($totals[$cur?->id]->total ?? 0) }}</div>
+            <div class="text-[12.5px] font-semibold text-muted">{{ $debtors ? __('They owe us') : __('We owe them') }} · {{ __('All currencies, in dollars') }}</div>
+            <div class="num font-extrabold text-[24px] text-{{ $tone }} mt-0.5">${{ money($usd, 0) }}</div>
         </div>
         <div class="card p-4">
-            <div class="text-[12.5px] font-semibold text-muted">{{ __('Accounts') }} · {{ $cur?->code }}</div>
-            <div class="num font-extrabold text-[24px] mt-0.5">{{ number_format($totals[$cur?->id]->n ?? 0) }}</div>
-        </div>
-        <div class="card p-4">
-            <div class="text-[12.5px] font-semibold text-muted">{{ __('All currencies, in dollars') }}</div>
-            <div class="num font-extrabold text-[24px] mt-0.5">${{ money($usd, 0) }}</div>
+            <div class="text-[12.5px] font-semibold text-muted">{{ __('Accounts') }}</div>
+            <div class="num font-extrabold text-[24px] mt-0.5">{{ number_format($rows->count()) }}</div>
         </div>
     </div>
 
-    {{-- Currency tabs --}}
+    {{-- One button per currency: its total, and a way to list only the accounts of that currency (biggest first) --}}
     <nav class="flex gap-1.5 overflow-x-auto pb-1 print:hidden" aria-label="{{ __('Currency') }}">
-        @foreach ($currencies as $c)
+        <button type="button" wire:click="$set('currency', '')" @if (! $cur) aria-current="true" @endif
+            class="shrink-0 rounded-[12px] border px-3.5 py-2 text-start {{ ! $cur ? 'bg-brand border-brand text-white' : 'bg-white border-line hover:border-brand/40' }}">
+            <span class="block text-[12px] font-bold {{ ! $cur ? 'text-white/80' : 'text-muted' }}">{{ __('All currencies') }}</span>
+            <span class="block num font-extrabold text-[14.5px]">${{ money($usd, 0) }}</span>
+        </button>
+        @foreach ($tabs as $c)
             <button type="button" wire:click="$set('currency', '{{ $c->id }}')" @if ($c->id === $cur?->id) aria-current="true" @endif
                 class="shrink-0 rounded-[12px] border px-3.5 py-2 text-start {{ $c->id === $cur?->id ? 'bg-brand border-brand text-white' : 'bg-white border-line hover:border-brand/40' }}">
                 <span class="block text-[12px] font-bold {{ $c->id === $cur?->id ? 'text-white/80' : 'text-muted' }}">{{ $c->code }} · <span class="num">{{ $totals[$c->id]->n ?? 0 }}</span></span>
@@ -47,35 +48,41 @@
             </select>
             <x-export-menu :pdf="route('export.balances', ['side' => $side, 'format' => 'pdf'] + $q)" :excel="route('export.balances', ['side' => $side, 'format' => 'xlsx'] + $q)" />
         </div>
-        <div class="hidden print:block px-1 pb-3"><div class="font-extrabold text-[18px]">{{ setting('company_name', tenant('name')) }}</div><div>{{ $debtors ? __('Debtors') : __('Creditors') }} · {{ $cur?->code }} · <span class="num">{{ now()->cal() }}</span></div></div>
         <div class="overflow-x-auto" wire:loading.class="opacity-60">
-            <table class="t">
+            <table class="t min-w-[640px]">
                 <thead><tr>
-                    <th class="w-10">#</th><th>{{ __('Account') }}</th><th class="max-sm:hidden">{{ __('Phone') }}</th><th class="max-md:hidden">{{ __('Grade') }}</th>
-                    <th class="max-md:hidden">{{ __('Last change') }}</th><th class="text-end!">{{ __('Amount') }} <span class="num">{{ $cur?->code }}</span></th><th class="print:hidden"></th>
+                    <th class="w-10">#</th><th>{{ __('Account') }}</th>
+                    @foreach ($columns as $c)<th class="text-end {{ $c->id === $cur?->id ? 'text-ink!' : '' }}"><span class="num">{{ $c->code }}</span>@if ($c->id === $cur?->id) ↓@endif</th>@endforeach
+                    <th class="text-end">{{ __('Total') }} $ @unless ($cur)↓@endunless</th><th class="print:hidden w-10"></th>
                 </tr></thead>
                 <tbody>
                 @forelse ($rows as $i => $r)
-                    @php $wa = $debtors ? \App\Support\WhatsApp::link($r->whatsapp ?: $r->phone, \App\Support\WhatsApp::reminderText($r->name, (string) $r->amount, $cur->code)) : \App\Support\WhatsApp::link($r->whatsapp ?: $r->phone); @endphp
-                    <tr class="hover:bg-[#F8FAFB]">
+                    @php
+                        $top = $cur?->id ?? array_key_first($r->amounts);
+                        $topCode = $columns->firstWhere('id', $top)?->code ?? '';
+                        $wa = $debtors ? \App\Support\WhatsApp::link($r->whatsapp ?: $r->phone, \App\Support\WhatsApp::reminderText($r->name, (string) ($r->amounts[$top] ?? '0'), $topCode)) : \App\Support\WhatsApp::link($r->whatsapp ?: $r->phone);
+                    @endphp
+                    <tr class="hover:bg-[#F8FAFB]" wire:key="b-{{ $r->id }}">
                         <td class="num text-muted">{{ $i + 1 }}</td>
-                        <td><a href="{{ route('accounts.show', ['account' => $r->id, 'c' => $cur->id]) }}" wire:navigate class="font-bold hover:text-brand">{{ $r->name }}</a>
-                            <span class="block text-[12px] text-muted">{{ __('account.'.$r->type) }} · <span class="num">#{{ $r->number }}</span></span></td>
-                        <td class="num max-sm:hidden" dir="ltr">{{ $r->phone }}</td>
-                        <td class="max-md:hidden">{{ $r->grade }}</td>
-                        <td class="num text-muted max-md:hidden" dir="ltr">{{ cal_date($r->updated_at) }}</td>
-                        <td class="text-end num font-extrabold text-{{ $tone }}">{{ money($r->amount) }}</td>
+                        <td><a href="{{ route('accounts.show', ['account' => $r->id, 'c' => $top]) }}" wire:navigate class="font-bold hover:text-brand">{{ $r->name }}</a>
+                            <span class="block text-[12px] text-muted">{{ __('account.'.$r->type) }} · <span class="num">#{{ $r->number }}</span>@if ($r->phone) · <span class="num" dir="ltr">{{ $r->phone }}</span>@endif</span></td>
+                        @foreach ($columns as $c)
+                            {{-- a dash where this account is not on this side in that currency --}}
+                            <td class="text-end num {{ isset($r->amounts[$c->id]) ? 'font-extrabold text-'.$tone : 'text-muted' }}">{{ isset($r->amounts[$c->id]) ? money($r->amounts[$c->id]) : '-' }}</td>
+                        @endforeach
+                        <td class="text-end num font-bold">{{ money($r->usd) }}</td>
                         <td class="text-end whitespace-nowrap print:hidden">
                             @if ($wa)<a href="{{ $wa }}" target="_blank" rel="noopener" class="act-btn text-credit hover:bg-credit-soft" title="{{ $debtors ? __('Send a reminder on WhatsApp') : __('WhatsApp') }}" aria-label="{{ __('WhatsApp') }} {{ $r->name }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>@endif
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="text-center text-muted py-12">{{ $debtors ? __('Nobody owes you in this currency.') : __('You owe nobody in this currency.') }}</td></tr>
+                    <tr><td colspan="{{ $columns->count() + 4 }}" class="text-center text-muted py-12">{{ $debtors ? __('Nobody owes you.') : __('You owe nobody.') }}</td></tr>
                 @endforelse
                 </tbody>
                 @if ($rows->isNotEmpty())
-                    <tfoot><tr><td></td><td>{{ __('Total') }} · <span class="num">{{ $rows->count() }}</span></td><td class="max-sm:hidden"></td><td class="max-md:hidden"></td><td class="max-md:hidden"></td>
-                        <td class="text-end num text-{{ $tone }}">{{ money($listTotal) }}</td><td class="print:hidden"></td></tr></tfoot>
+                    <tfoot><tr><td></td><td>{{ __('Total') }} · <span class="num">{{ $rows->count() }}</span></td>
+                        @foreach ($columns as $c)<td class="text-end num text-{{ $tone }}">{{ money($sums[$c->id] ?? 0) }}</td>@endforeach
+                        <td class="text-end num">{{ money($listUsd) }}</td><td class="print:hidden"></td></tr></tfoot>
                 @endif
             </table>
         </div>

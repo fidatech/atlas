@@ -52,6 +52,8 @@ class Profit extends Component
                 $by[$r->account_id] = bcadd($by[$r->account_id] ?? '0', $usd, 4);
             }
 
+            uasort($by, fn ($a, $b) => (float) $b <=> (float) $a);   // the biggest first
+
             return [$total, $by];
         };
 
