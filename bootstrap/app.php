@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\CentralOnly;
 use App\Http\Middleware\CheckSubscription;
+use App\Http\Middleware\ServerTiming;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\StaffCan;
 use App\Http\Middleware\TouchLastSeen;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(ServerTiming::class);
         $middleware->alias([
             'locale' => SetLocale::class,
             'subscription' => CheckSubscription::class,
