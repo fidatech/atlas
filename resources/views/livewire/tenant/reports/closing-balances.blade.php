@@ -37,7 +37,7 @@
                                 <td class="text-end num">{{ money($r->cash) }}</td>
                                 <td class="text-muted text-[12.5px] whitespace-nowrap">{{ $r->user?->name }}</td>
                                 @if ($canDelete)
-                                    <td class="print:hidden"><button type="button" wire:click="remove({{ $r->id }})" wire:confirm="{{ __('Delete this closing balance?') }}" class="act-btn hover:text-debit hover:bg-debit-soft -my-1.5" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}">{!! icon('trash', 'w-4 h-4') !!}</button></td>
+                                    <td class="print:hidden"><button type="button" wire:click="remove({{ $r->id }})" wire:confirm="{{ __('Delete this closing balance?') }}" class="act-btn -my-1.5 act-del" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}">{!! icon('trash', 'w-4 h-4') !!}</button></td>
                                 @endif
                             </tr>
                         @endforeach

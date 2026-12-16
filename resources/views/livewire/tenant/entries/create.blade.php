@@ -24,7 +24,7 @@
             <a href="{{ route('accounts.show', ['account' => $last['account'], 'c' => $last['currency']]) }}" wire:navigate class="text-[13px] font-bold text-brand">{{ $last['name'] }} — {{ __('Open statement') }}</a>
             <span class="flex gap-2 ms-auto">
                 <a href="{{ route('tx.slip', ['transaction' => $last['id'], 'print' => 1]) }}" target="_blank" rel="noopener" class="btn-ghost btn-sm">{!! icon('print', 'w-4 h-4') !!} {{ __('Print slip') }}</a>
-                @if ($last['wa'] ?? false)<a href="{{ route('tx.whatsapp', $last['id']) }}" target="_blank" rel="noopener" class="btn-soft btn-sm">{!! icon('whatsapp', 'w-4 h-4') !!} {{ __('Send on WhatsApp') }}</a>@endif
+                <x-wa-button :tx="$last['id']" :has="(bool) ($last['wa'] ?? false)" label class="btn-soft btn-sm text-credit-ink!" />
             </span>
         </div>
     @endif
@@ -78,13 +78,13 @@
                                 @endif
                                 <td class="text-muted text-[12.5px] whitespace-nowrap">{{ $tx->creator?->name }}</td>
                                 <td class="print:hidden">
-                                    <div class="flex justify-end gap-0.5 -my-1.5">
-                                        @if (\App\Support\WhatsApp::accountOf($tx))
-                                            <a href="{{ route('tx.whatsapp', $tx) }}" target="_blank" rel="noopener" class="act-btn text-credit hover:bg-credit-soft" title="{{ __('Send on WhatsApp') }}" aria-label="{{ __('Send on WhatsApp') }} #{{ $tx->number }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>
+                                    <div class="flex justify-end gap-1 -my-1.5">
+                                        @if (\App\Support\WhatsApp::partyOf($tx))
+                                            <x-wa-button :tx="$tx" :number="$tx->number" :has="(bool) \App\Support\WhatsApp::accountOf($tx)" class="act-btn hover:bg-credit-soft" />
                                         @endif
-                                        <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn hover:text-brand hover:bg-brand-soft" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
+                                        <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn act-print" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
                                         @if ($simple) @can('transactions.edit')
-                                            <a href="{{ route('entries.create', ['edit' => $tx->id]) }}" wire:navigate class="act-btn hover:text-brand hover:bg-brand-soft" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} #{{ $tx->number }}">{!! icon('edit', 'w-4 h-4') !!}</a>
+                                            <a href="{{ route('entries.create', ['edit' => $tx->id]) }}" wire:navigate class="act-btn act-edit" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} #{{ $tx->number }}">{!! icon('edit', 'w-4 h-4') !!}</a>
                                         @endcan @endif
                                     </div>
                                 </td>
@@ -98,7 +98,7 @@
                     <div class="flex items-stretch" wire:key="m-{{ $tx->id }}">
                         <div class="flex-1 min-w-0"><x-tx-row :tx="$tx" /></div>
                         <div class="flex items-center pe-1.5 border-b border-divider">
-                            <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
+                            <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn act-print" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
                         </div>
                     </div>
                 @endforeach

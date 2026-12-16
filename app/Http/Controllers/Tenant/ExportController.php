@@ -389,12 +389,20 @@ class ExportController extends Controller
     }
 
     /** Opens WhatsApp with the message about this transaction for its customer. */
-    public function whatsapp(Transaction $transaction): Response
+    /**
+     * The WhatsApp message of a transaction: opened in WhatsApp for the account's number; when no number is saved
+     * (or with ?text=1) the text itself, which the page copies so it can be sent by hand.
+     */
+    public function whatsapp(Request $request, Transaction $transaction): Response
     {
         $tx = $transaction->load('lines.account', 'lines.currency');
+        abort_unless(WhatsApp::partyOf($tx), 404);
+        $text = WhatsApp::transactionText($tx);
         $a = WhatsApp::accountOf($tx);
-        abort_unless($a, 404, __('This account has no WhatsApp number.'));
+        if (! $a || $request->boolean('text')) {
+            return response($text, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        }
 
-        return redirect()->away(WhatsApp::link($a->whatsapp ?: $a->phone, WhatsApp::transactionText($tx)));
+        return redirect()->away(WhatsApp::link($a->whatsapp ?: $a->phone, $text));
     }
 }

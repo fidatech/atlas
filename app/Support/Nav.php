@@ -142,7 +142,6 @@ class Nav
                 ['route' => 'reports.usd-balances', 'icon' => 'chart', 'tone' => 'credit', 'label' => __('Final balances in dollars'), 'text' => __('One final figure per account: its credit and debit balances in every currency, added up in dollars. PDF and Excel.'), 'can' => 'reports.view', 'figure' => null],
                 ['route' => 'reports.closing-balances', 'icon' => 'lock', 'tone' => 'brand', 'label' => __('Closing balances'), 'text' => __('The balances you closed from the dashboard, kept as they were at that moment.'), 'can' => 'reports.view', 'figure' => null],
                 ['route' => 'reports.movement', 'icon' => 'transfer', 'tone' => 'accent', 'label' => __('Account movements'), 'text' => __('Between two dates: what each account was credited and debited, per currency. PDF and Excel.'), 'can' => 'reports.view', 'figure' => null],
-                ['route' => 'journal', 'icon' => 'journal', 'tone' => 'brand', 'label' => __('Journal'), 'text' => __('Every transaction, filtered by type, user or date; deleted ones too.'), 'can' => 'accounts.view', 'figure' => 'today'],
                 ['route' => 'settings.activity', 'icon' => 'clock', 'tone' => 'muted', 'label' => __('Activity log'), 'text' => __('Who signed in and who changed settings, rates or users.'), 'can' => 'users.manage', 'figure' => null],
             ]],
         ];
@@ -161,10 +160,6 @@ class Nav
                 ['route' => 'settings.users', 'icon' => 'users', 'tone' => 'brand', 'label' => __('Users'), 'text' => __('Who can sign in, their role, and new passwords.'), 'can' => 'users.manage', 'figure' => 'users'],
                 ['route' => 'settings.roles', 'icon' => 'lock', 'tone' => 'debit', 'label' => __('Roles & permissions'), 'text' => __('What each role may see and do.'), 'can' => 'roles.manage', 'figure' => 'roles'],
                 ['route' => 'settings.activity', 'icon' => 'clock', 'tone' => 'muted', 'label' => __('Activity log'), 'text' => __('Sign-ins and every change to settings, users and rates.'), 'can' => 'users.manage', 'figure' => null],
-            ]],
-            ['group' => __('You'), 'items' => [
-                ['route' => 'profile', 'icon' => 'bell', 'tone' => 'accent', 'label' => __('My profile'), 'text' => __('Your name, password, language and the notifications you receive.'), 'can' => null, 'figure' => null],
-                ['route' => 'support', 'icon' => 'mail', 'tone' => 'credit', 'label' => __('Support'), 'text' => __('Ask Fida for help and read the answers; WhatsApp support.'), 'can' => null, 'figure' => null],
             ]],
         ];
     }
