@@ -45,8 +45,8 @@
             @if ($wa)
                 <a href="https://wa.me/{{ $wa }}?text={{ rawurlencode($share) }}" target="_blank" rel="noopener" class="btn-soft btn-sm px-2.5" title="{{ __('WhatsApp') }}">{!! icon('whatsapp', 'w-[18px] h-[18px]') !!}<span class="hidden sm:inline">{{ __('WhatsApp') }}</span></a>
             @endif
-            <button type="button" data-print class="btn-ghost btn-sm px-2.5" title="{{ __('Print') }}">{!! icon('print', 'w-[18px] h-[18px]') !!}<span class="hidden sm:inline">{{ __('Print') }}</span></button>
-            <a href="{{ route('accounts.csv', ['account' => $account, 'c' => $currency, 'from' => $from, 'to' => $to]) }}" class="btn-ghost btn-sm px-2.5" title="{{ __('Excel') }}">{!! icon('file', 'w-[18px] h-[18px]') !!}<span class="hidden sm:inline">{{ __('Excel') }}</span></a>
+            <x-export-menu :pdf="route('export.statement', ['account' => $account, 'format' => 'pdf', 'c' => $currency, 'from' => $from, 'to' => $to])"
+                :excel="route('export.statement', ['account' => $account, 'format' => 'xlsx', 'c' => $currency, 'from' => $from, 'to' => $to])" />
             <button type="button" @click="dates = !dates" class="btn-ghost btn-sm px-2.5" :class="dates && 'ring-2 ring-brand'" title="{{ __('Dates') }}">{!! icon('filter', 'w-[18px] h-[18px]') !!}<span class="hidden sm:inline">{{ __('Dates') }}</span></button>
         </div>
         <div x-cloak x-show="dates" class="flex gap-2 items-end">
@@ -88,7 +88,9 @@
                             <div class="flex-1 min-w-0" @click="menu = !menu">
                                 <div class="text-[13.5px] font-semibold leading-snug">{{ $l->description ?: __('tx.'.$l->type) }}</div>
                                 <div class="text-[11.5px] text-muted num">#{{ $l->number }} · {{ substr($l->posted_at, 11, 5) }} · {{ __('tx.'.$l->type) }}@if ($creators[$l->transaction_id] ?? null) · {{ $creators[$l->transaction_id] }}@endif</div>
-                                <div x-cloak x-show="menu" class="flex gap-2 mt-2">
+                                <div x-cloak x-show="menu" class="flex flex-wrap gap-2 mt-2">
+                                    <a href="{{ route('tx.slip', ['transaction' => $l->transaction_id, 'print' => 1]) }}" target="_blank" rel="noopener" class="btn-ghost btn-sm h-8">{!! icon('print', 'w-4 h-4') !!} {{ __('Slip') }}</a>
+                                    @if ($wa)<a href="{{ route('tx.whatsapp', $l->transaction_id) }}" target="_blank" rel="noopener" class="btn-soft btn-sm h-8">{!! icon('whatsapp', 'w-4 h-4') !!}</a>@endif
                                     @if ($canEdit && in_array($l->type, ['deposit', 'withdrawal'], true))
                                         <a href="{{ route('entries.create', ['edit' => $l->transaction_id]) }}" wire:navigate class="btn-ghost btn-sm h-8">{!! icon('edit', 'w-4 h-4') !!} {{ __('Edit') }}</a>
                                     @endif
@@ -118,7 +120,7 @@
                     <th class="text-end! w-[140px]">{{ __('Credit') }} ↑</th>
                     <th class="text-end! w-[140px]">{{ __('Debit') }} ↓</th>
                     <th class="text-end! w-[150px]">{{ __('Balance') }}</th>
-                    <th class="w-[76px] print:hidden"></th>
+                    <th class="w-[150px] print:hidden"></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -134,7 +136,9 @@
                         <td class="text-end num font-bold text-debit">{{ bccomp((string) $l->debit, '0', 4) > 0 ? money($l->debit) : '' }}</td>
                         <td class="text-end"><x-amount :value="$l->balance" :arrow="false" /></td>
                         <td class="print:hidden">
-                            <div class="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                            <div class="flex gap-0.5 justify-end">
+                                @if ($wa)<a href="{{ route('tx.whatsapp', $l->transaction_id) }}" target="_blank" rel="noopener" class="act-btn w-8 h-8 text-credit hover:bg-credit-soft" title="{{ __('Send on WhatsApp') }}" aria-label="{{ __('Send on WhatsApp') }} #{{ $l->number }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>@endif
+                                <a href="{{ route('tx.slip', ['transaction' => $l->transaction_id, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn w-8 h-8 hover:bg-brand-soft hover:text-brand" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $l->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
                                 @if ($canEdit && in_array($l->type, ['deposit', 'withdrawal'], true))
                                     <a href="{{ route('entries.create', ['edit' => $l->transaction_id]) }}" wire:navigate class="w-8 h-8 rounded-lg hover:bg-chip flex items-center justify-center text-muted" title="{{ __('Edit') }}">{!! icon('edit', 'w-4 h-4') !!}</a>
                                 @endif

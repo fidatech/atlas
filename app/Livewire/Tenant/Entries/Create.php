@@ -7,6 +7,7 @@ use App\Models\Currency;
 use App\Models\Transaction;
 use App\Services\Ledger\Posting;
 use App\Support\Lookups;
+use App\Support\WhatsApp;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use Livewire\Attributes\Url;
@@ -106,7 +107,7 @@ class Create extends Component
             return null;
         }
 
-        $this->last = ['number' => $tx->number, 'account' => $account->id, 'name' => $account->name, 'currency' => $currency->id];
+        $this->last = ['id' => $tx->id, 'wa' => (bool) WhatsApp::number($account->whatsapp ?: $account->phone), 'number' => $tx->number, 'account' => $account->id, 'name' => $account->name, 'currency' => $currency->id];
         $this->dispatch('toast', message: __('Saved as #:n.', ['n' => $tx->number]));
         $this->reset('amount', 'description');
         $this->date = now()->format('Y-m-d\TH:i');

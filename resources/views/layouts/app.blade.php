@@ -10,7 +10,7 @@
     $showQuick = request()->routeIs('dashboard');
 @endphp
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
+<html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}" data-msg-error="{{ __('That did not work. Please try again.') }}" data-msg-offline="{{ __('No internet. Check your connection and try again.') }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -23,10 +23,11 @@
     <link rel="preload" href="/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-dvh" x-data="{ drawer: false }" x-on:keydown.window.ctrl.k.prevent="$refs.search?.focus()">
+<body class="min-h-dvh" x-data="{ drawer: false }" x-on:keydown.window.ctrl.k.prevent="$refs.search?.focus()" x-on:keydown.window.escape="drawer = false">
+<a href="#main" class="skip-link">{{ __('Skip to the content') }}</a>
 
 {{-- Sidebar: short list of places; reports and administration live on their own pages --}}
-<aside class="fixed inset-y-0 start-0 z-50 w-[224px] bg-side border-e border-side-line flex flex-col transition-transform print:hidden
+<aside id="sidebar" class="fixed inset-y-0 start-0 z-50 w-[224px] bg-side border-e border-side-line flex flex-col transition-transform print:hidden
               max-lg:translate-x-[calc(100%*var(--dir))] lg:translate-x-0"
        :class="drawer && 'max-lg:translate-x-0! shadow-[0_14px_38px_rgba(18,28,45,.18)]'" style="--dir: {{ $rtl ? 1 : -1 }}">
     <a href="{{ route('dashboard') }}" wire:navigate class="h-[60px] shrink-0 flex items-center gap-2.5 px-4 border-b border-side-line">
@@ -36,7 +37,7 @@
             <span class="block text-[11px] text-[#5E6F74] truncate">{{ __('Fida ERP · sarafi accounting') }}</span>
         </span>
     </a>
-    <nav class="flex-1 overflow-y-auto px-2.5 py-3 space-y-0.5">
+    <nav class="flex-1 overflow-y-auto px-2.5 py-3 space-y-0.5" aria-label="{{ __('Menu') }}">
         <div class="px-2.5 pb-1.5 text-[10.5px] font-extrabold tracking-wide text-[#5E6F74] uppercase">{{ __('Menu') }}</div>
         @foreach (array_filter(Nav::main(), [Nav::class, 'allowed']) as $item)
             <a href="{{ route($item['route']) }}" wire:navigate class="side-link" @if (Nav::active($item)) aria-current="page" @endif>
@@ -48,11 +49,15 @@
             </a>
         @endforeach
     </nav>
-    @can('transactions.create')
-        <div class="p-3 border-t border-side-line">
+    <div class="p-3 border-t border-side-line space-y-2.5">
+        @can('transactions.create')
             <a href="{{ route('entries.create') }}" wire:navigate class="btn-accent btn-sm w-full h-10">{!! icon('plus', 'w-4 h-4') !!} {{ __('New entry') }}</a>
-        </div>
-    @endcan
+        @endcan
+        <a href="{{ route('profile') }}" wire:navigate class="flex items-center gap-2.5 px-1.5 py-1 rounded-[10px] hover:bg-[#F3F7F8]">
+            <span class="w-8 h-8 rounded-full bg-brand-soft text-brand font-extrabold text-[13px] flex items-center justify-center shrink-0">{{ mb_substr($user->name, 0, 1) }}</span>
+            <span class="min-w-0"><span class="block text-[12.5px] font-bold truncate">{{ $user->name }}</span><span class="block text-[11px] text-muted truncate">{{ __($user->getRoleNames()->first() ?? '') }}</span></span>
+        </a>
+    </div>
 </aside>
 <div x-cloak x-show="drawer" x-transition.opacity class="fixed inset-0 z-40 bg-ink/40 lg:hidden" @click="drawer = false"></div>
 
@@ -134,7 +139,18 @@
         </nav>
     @endif
 
-    <main class="flex-1 px-3 lg:px-6 pt-4 lg:pt-5 pb-28 lg:pb-8 w-full max-w-[1320px] mx-auto">
+    <main id="main" tabindex="-1" class="flex-1 px-3 lg:px-6 pt-4 lg:pt-5 pb-28 lg:pb-8 w-full max-w-[1320px] mx-auto outline-none">
+        {{-- On paper: the company and what this page is --}}
+        @unless (request()->routeIs('accounts.show'))
+            @php $ph = \App\Models\Setting::list('company_phones') ?: array_filter([setting('company_phone')]); @endphp
+            <div class="print-head hidden items-center gap-4 pb-3 mb-4 border-b-2 border-ink">
+                <x-company-badge :name="$company" size="w-14 h-14" text="text-2xl" />
+                <div class="flex-1"><div class="font-extrabold text-[19px]">{{ $company }}</div>
+                    @if (setting('company_address'))<div class="text-[12px]">{{ setting('company_address') }}</div>@endif
+                    <div class="text-[12px] num" dir="ltr">{{ implode(' · ', array_filter(array_merge($ph, [setting('company_email')]))) }}</div></div>
+                <div class="text-end"><div class="font-extrabold text-[16px]">{{ $pageTitle }}</div><div class="text-[12px] num" dir="ltr">{{ now()->format('Y-m-d H:i') }}</div></div>
+            </div>
+        @endunless
         {{-- Page header (computers): icon, title, path, buttons --}}
         <div class="hidden lg:flex items-center justify-between gap-4 card px-5 py-3.5 mb-5 print:hidden">
             <div class="flex items-center gap-3.5 min-w-0">
@@ -178,14 +194,14 @@
 
 {{-- Toasts from Livewire actions --}}
 <div x-data="{ msg: '' }" x-on:toast.window="msg = $event.detail.message; clearTimeout(window.__t); window.__t = setTimeout(() => msg = '', 3500)"
-     class="fixed z-[60] inset-x-0 bottom-[84px] lg:bottom-6 flex justify-center pointer-events-none px-4">
+     class="fixed z-[60] inset-x-0 bottom-[84px] lg:bottom-6 flex justify-center pointer-events-none px-4 print:hidden" role="status" aria-live="polite">
     <div x-cloak x-show="msg" x-transition class="pointer-events-auto px-4 py-3 rounded-[12px] bg-ink text-white text-[14px] font-semibold shadow-lg flex items-center gap-2">
         {!! icon('check', 'w-5 h-5 text-accent') !!}<span x-text="msg"></span>
     </div>
 </div>
 
 {{-- Phone tab bar --}}
-<nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-line pb-[env(safe-area-inset-bottom)] print:hidden">
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-line pb-[env(safe-area-inset-bottom)] print:hidden" aria-label="{{ __('Main') }}">
     <div class="grid grid-cols-5 items-end h-[62px] px-1">
         <a href="{{ route('dashboard') }}" wire:navigate class="tab-link pb-2" @if (request()->routeIs('dashboard')) aria-current="page" @endif>{!! icon('home', 'w-[22px] h-[22px]') !!}{{ __('Home') }}</a>
         <a href="{{ route('accounts.index') }}" wire:navigate class="tab-link pb-2" @if (request()->routeIs('accounts.*')) aria-current="page" @endif>{!! icon('users', 'w-[22px] h-[22px]') !!}{{ __('Accounts') }}</a>

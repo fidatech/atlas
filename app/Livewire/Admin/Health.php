@@ -75,6 +75,7 @@ class Health extends Component
             [__('Free disk space'), ($f = @disk_free_space(base_path())) ? number_format($f / 1073741824, 1).' GB' : '—', ! $f || $f > 1073741824],
             [__('Storage writable'), is_writable(storage_path()) ? __('Yes') : __('No'), is_writable(storage_path())],
             [__('Backups can run'), ($proc = function_exists('proc_open') && ! in_array('proc_open', array_map('trim', explode(',', (string) ini_get('disable_functions'))), true)) ? __('Yes') : __('No'), $proc],
+            [__('PDF and Excel files'), ($ext = array_filter(['gd', 'mbstring', 'zip', 'xmlwriter'], fn ($e) => ! extension_loaded($e))) ? __('Missing').': '.implode(', ', $ext) : __('Yes'), ! $ext],
             [__('Debug mode'), config('app.debug') ? __('On') : __('Off'), ! config('app.debug') || app()->environment('local')],
         ];
 

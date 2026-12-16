@@ -107,7 +107,7 @@ jobs:
           echo "Main domain   : ${main:-?}"
           echo "Other domains : $(echo "$domains" | J '$d = json_decode(stream_get_contents(STDIN), true)["result"]["data"] ?? []; echo "addon=[".implode(" ", $d["addon_domains"] ?? [])."] sub=[".implode(" ", $d["sub_domains"] ?? [])."] parked=[".implode(" ", $d["parked_domains"] ?? [])."]";')"
           echo "$DOMAIN folder: ${docroot:-not on this account}"
-          echo "PHP (plain)   : $(php -r 'echo PHP_VERSION;' 2>/dev/null) modules: $(php -m 2>/dev/null | grep -Eix 'bcmath|intl|pdo_mysql|mbstring' | tr '\n' ' ')"
+          echo "PHP (plain)   : $(php -r 'echo PHP_VERSION;' 2>/dev/null) modules: $(php -m 2>/dev/null | grep -Eix 'bcmath|intl|pdo_mysql|mbstring|gd|zip|xmlwriter|xmlreader' | tr '\n' ' ')"
           echo "PHP (used)    : ${PHP:-NONE WITH bcmath} $( [ -n "$PHP" ] && "$PHP" -r 'echo PHP_VERSION;')"
           echo "PHP installed : $(ls -d /opt/cpanel/ea-php*/ /opt/alt/php[0-9]*/ 2>/dev/null | xargs -r -n1 basename | tr '\n' ' ')"
           echo "Databases     : $(uapi --output=json Mysql list_databases 2>/dev/null | J '$d = json_decode(stream_get_contents(STDIN), true)["result"]["data"] ?? []; foreach ($d as $x) echo $x["database"]." (".round(($x["disk_usage"] ?? 0)/1048576, 1)."MB) ";')"
@@ -194,7 +194,7 @@ jobs:
         if: env.ACTION == 'deploy'
         with:
           php-version: ${{ steps.look.outputs.php }}
-          extensions: mbstring, bcmath, intl, pdo_mysql, zip, dom
+          extensions: mbstring, bcmath, intl, pdo_mysql, zip, dom, gd, xmlwriter, xmlreader
           coverage: none
 
       - uses: actions/setup-node@v4
@@ -207,6 +207,9 @@ jobs:
         if: env.ACTION == 'deploy'
         run: |
           composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
+          # mPDF ships 90 MB of fonts and OpenSpout its tests: keep only what the app uses (Vazirmatn is in resources/fonts)
+          find vendor/mpdf/mpdf/ttfonts -type f ! -name 'DejaVuSans*' -delete
+          rm -rf vendor/openspout/openspout/tests vendor/openspout/openspout/docs
           npm ci && npm run build
           rm -rf node_modules
 

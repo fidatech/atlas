@@ -1,7 +1,7 @@
 <div class="space-y-3">
     <div class="flex flex-wrap items-center gap-2">
         <input type="date" wire:model.live="date" class="input w-auto num" dir="ltr">
-        <button type="button" data-print class="btn-ghost">{!! icon('print', 'w-4 h-4') !!} {{ __('Print') }}</button>
+        <x-export-menu :pdf="route('export.cash', ['format' => 'pdf', 'date' => $day])" :excel="route('export.cash', ['format' => 'xlsx', 'date' => $day])" />
     </div>
     <div class="rounded-[22px] bg-brand text-white p-5">
         <div class="text-[13px] text-white/75 font-semibold">{{ __('All cash, valued in USD') }}</div>

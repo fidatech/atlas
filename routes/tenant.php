@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Tenant\AuthController;
 use App\Http\Controllers\Tenant\BrandController;
 use App\Http\Controllers\Tenant\EnterController;
+use App\Http\Controllers\Tenant\ExportController;
 use App\Http\Controllers\Tenant\LookupController;
 use App\Http\Controllers\Tenant\StatementExportController;
 use App\Livewire\Tenant;
@@ -55,7 +56,20 @@ Route::middleware(['web', InitializeTenancyByDomain::class, PreventAccessFromCen
         Route::get('/reports', Tenant\ReportsHub::class)->middleware('permission:reports.view')->name('reports');
         Route::get('/administration', Tenant\AdministrationHub::class)->name('administration');
         Route::get('/reports/cash', Tenant\Reports\Cash::class)->middleware('permission:reports.view')->name('reports.cash');
-        Route::get('/reports/balances', Tenant\Reports\Balances::class)->middleware('permission:reports.view')->name('reports.balances');
+        Route::get('/reports/debtors', Tenant\Reports\Balances::class)->middleware('permission:reports.view')->defaults('side', 'debit')->name('reports.debtors');
+        Route::get('/reports/creditors', Tenant\Reports\Balances::class)->middleware('permission:reports.view')->defaults('side', 'credit')->name('reports.creditors');
+        Route::redirect('/reports/balances', '/reports/debtors')->name('reports.balances');
+
+        // PDF and Excel files, slips and WhatsApp messages
+        Route::controller(ExportController::class)->group(function () {
+            Route::get('/export/statement/{account}.{format}', 'statement')->middleware('permission:accounts.view')->name('export.statement');
+            Route::get('/export/journal.{format}', 'journal')->middleware('permission:accounts.view')->name('export.journal');
+            Route::get('/export/{side}.{format}', 'balances')->whereIn('side', ['debtors', 'creditors'])->middleware('permission:reports.view')->name('export.balances');
+            Route::get('/export/cash.{format}', 'cash')->middleware('permission:reports.view')->name('export.cash');
+            Route::get('/export/profit.{format}', 'profit')->middleware('permission:reports.profit')->name('export.profit');
+            Route::get('/transactions/{transaction}/slip', 'slip')->middleware('permission:accounts.view')->name('tx.slip');
+            Route::get('/transactions/{transaction}/whatsapp', 'whatsapp')->middleware('permission:accounts.view')->name('tx.whatsapp');
+        });
         Route::get('/reports/profit', Tenant\Reports\Profit::class)->middleware('permission:reports.profit')->name('reports.profit');
 
         Route::get('/notifications', Tenant\Notifications::class)->name('notifications');

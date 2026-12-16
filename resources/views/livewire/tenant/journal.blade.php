@@ -1,5 +1,5 @@
 <div class="space-y-3">
-    <div class="grid grid-cols-2 sm:grid-cols-[1fr_150px_150px_150px] gap-2">
+    <div class="grid grid-cols-2 sm:grid-cols-[1fr_150px_150px_150px] gap-2 print:hidden">
         <div class="relative col-span-2 sm:col-span-1">
             <input type="search" wire:model.live.debounce.400ms="q" class="input ps-10" placeholder="{{ __('Number or description') }}">
             <span class="absolute inset-y-0 start-3 flex items-center text-muted pointer-events-none">{!! icon('search', 'w-[18px] h-[18px]') !!}</span>
@@ -14,12 +14,18 @@
         </select>
         <input type="date" wire:model.live="date" class="input num col-span-2 sm:col-span-1" dir="ltr">
     </div>
-    @if ($canVoided)
-        <div class="seg max-w-[320px]">
-            <button type="button" wire:click="$set('status', 'posted')" class="seg-item" aria-pressed="{{ $status === 'posted' ? 'true' : 'false' }}">{{ __('Active') }}</button>
-            <button type="button" wire:click="$set('status', 'voided')" class="seg-item" aria-pressed="{{ $status === 'voided' ? 'true' : 'false' }}">{{ __('Deleted') }}</button>
-        </div>
-    @endif
+    @php $ex = array_filter(['q' => $q, 'type' => $type, 'user' => $user, 'date' => $date, 'status' => $status === 'voided' ? 'voided' : null]); @endphp
+    <div class="flex flex-wrap items-center justify-between gap-2 print:hidden">
+        @if ($canVoided)
+            <div class="seg w-full sm:w-[300px]">
+                <button type="button" wire:click="$set('status', 'posted')" class="seg-item" aria-pressed="{{ $status === 'posted' ? 'true' : 'false' }}">{{ __('Active') }}</button>
+                <button type="button" wire:click="$set('status', 'voided')" class="seg-item" aria-pressed="{{ $status === 'voided' ? 'true' : 'false' }}">{{ __('Deleted') }}</button>
+            </div>
+        @else
+            <span></span>
+        @endif
+        <x-export-menu :pdf="route('export.journal', ['format' => 'pdf'] + $ex)" :excel="route('export.journal', ['format' => 'xlsx'] + $ex)" />
+    </div>
 
     {{-- Totals: جمع, بنام and balance of the customers on the day and the day before, and the difference --}}
     @php
@@ -86,15 +92,21 @@
         @forelse ($txs as $tx)
             <div class="flex items-stretch" wire:key="tx-{{ $tx->id }}">
                 <div class="flex-1 min-w-0"><x-tx-row :tx="$tx" :show-date="true" /></div>
-                @can('transactions.void')
-                    <div class="flex items-center pe-2 border-b border-divider">
+                <div class="flex items-center gap-0.5 pe-2 border-b border-divider print:hidden">
+                    @if ($tx->status === 'posted' && \App\Support\WhatsApp::accountOf($tx))
+                        <a href="{{ route('tx.whatsapp', $tx) }}" target="_blank" rel="noopener" class="act-btn text-credit hover:bg-credit-soft" title="{{ __('Send on WhatsApp') }}" aria-label="{{ __('Send on WhatsApp') }} #{{ $tx->number }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>
+                    @else
+                        <span class="act-btn max-sm:hidden" aria-hidden="true"></span>
+                    @endif
+                    <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn hover:text-brand hover:bg-brand-soft" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
+                    @can('transactions.void')
                         @if ($tx->status === 'posted')
-                            <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="w-9 h-9 rounded-lg text-muted hover:text-debit hover:bg-debit-soft flex items-center justify-center" title="{{ __('Delete') }}">{!! icon('trash', 'w-4 h-4') !!}</button>
+                            <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn hover:text-debit hover:bg-debit-soft" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
                         @elseif (! str_starts_with((string) $tx->void_reason, 'edited'))
-                            <button type="button" wire:click="restore({{ $tx->id }})" class="w-9 h-9 rounded-lg text-muted hover:text-credit hover:bg-credit-soft flex items-center justify-center" title="{{ __('Restore') }}">{!! icon('undo', 'w-4 h-4') !!}</button>
+                            <button type="button" wire:click="restore({{ $tx->id }})" class="act-btn hover:text-credit hover:bg-credit-soft" title="{{ __('Restore') }}" aria-label="{{ __('Restore') }} #{{ $tx->number }}">{!! icon('undo', 'w-4 h-4') !!}</button>
                         @endif
-                    </div>
-                @endcan
+                    @endcan
+                </div>
             </div>
         @empty
             <div class="px-4 py-12 text-center text-muted">{{ __('No transactions found.') }}</div>
