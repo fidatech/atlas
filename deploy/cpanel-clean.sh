@@ -47,8 +47,9 @@ for db in $dbs; do [ -s "$bk/$db.sql.gz" ] || { echo "Backup of $db is missing; 
 
 # 3. remove
 crontab -r 2>/dev/null || true; echo "Removed cron jobs"
+CPAPI2=$(command -v cpapi2 || ls /usr/local/cpanel/bin/cpapi2 2>/dev/null || true)
 for sub in $(uapi --output=json DomainInfo list_domains | J '$d = json_decode(stream_get_contents(STDIN), true)["result"]["data"] ?? []; $s = $d["sub_domains"] ?? []; usort($s, fn ($a, $b) => strlen($b) <=> strlen($a)); foreach ($s as $x) echo $x, "\n";'); do
-  if cpapi2 --output=json SubDomain delsubdomain domain="$sub" | grep -q '"result":1'; then echo "Removed subdomain $sub"; else echo "Could not remove subdomain $sub"; fi
+  if [ -n "$CPAPI2" ] && "$CPAPI2" --output=json SubDomain delsubdomain domain="$sub" | grep -q '"result":1'; then echo "Removed subdomain $sub"; else echo "Subdomain $sub not removed here: remove it in cPanel > Domains"; fi
 done
 for db in $dbs; do panel Mysql delete_database name="$db"; echo "Removed database $db"; done
 for u in $(uapi --output=json Mysql list_users | J '$d = json_decode(stream_get_contents(STDIN), true)["result"]["data"] ?? []; foreach ($d as $x) echo $x["user"], "\n";'); do
