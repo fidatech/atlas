@@ -5,6 +5,9 @@ namespace App\Livewire\Tenant;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Ledger\Posting;
+use App\Support\Lookups;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -50,6 +53,52 @@ class Journal extends Component
         $this->dispatch('toast', message: __('Transaction #:n restored.', ['n' => $tx->number]));
     }
 
+    /**
+     * جمع and بنام of the customers, sarafs and banks on the chosen day (today if none) and the day before,
+     * per currency with its dollar value, and the difference between the two days.
+     *
+     * @return array{day:Carbon, prev:Carbon, rows:list<array>, usd:array}
+     */
+    private function days(): array
+    {
+        $day = $this->date !== '' ? Carbon::parse($this->date)->startOfDay() : now()->startOfDay();
+        $prev = $day->copy()->subDay();
+        $sums = DB::table('transaction_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')
+            ->where('l.status', 'posted')->where('a.is_system', false)->whereIn('a.type', ['customer', 'saraf', 'bank'])
+            ->whereBetween('l.posted_at', [$prev->toDateTimeString(), $day->copy()->endOfDay()->toDateTimeString()])
+            ->when($this->user !== '', fn ($w) => $w->join('transactions as t', 't.id', '=', 'l.transaction_id')->where('t.created_by', $this->user))
+            ->selectRaw('l.currency_id, DATE(l.posted_at) d, SUM(l.credit) cr, SUM(l.debit) dr')
+            ->groupBy('l.currency_id', 'd')->get();
+        $currencies = Lookups::currencies(false)->keyBy('id');
+        $zero = ['cr' => '0', 'dr' => '0', 'bal' => '0'];
+        $usd = ['today' => $zero, 'prev' => $zero, 'diff' => $zero];
+        $rows = [];
+        foreach ($sums->groupBy('currency_id') as $cid => $list) {
+            if (! ($c = $currencies[$cid] ?? null)) {
+                continue;
+            }
+            $pick = function (Carbon $d) use ($list) {
+                $r = $list->firstWhere('d', $d->toDateString());
+                $cr = (string) ($r->cr ?? '0');
+                $dr = (string) ($r->dr ?? '0');
+
+                return ['cr' => $cr, 'dr' => $dr, 'bal' => bcsub($cr, $dr, 4)];
+            };
+            $t = $pick($day);
+            $p = $pick($prev);
+            $d = ['cr' => bcsub($t['cr'], $p['cr'], 4), 'dr' => bcsub($t['dr'], $p['dr'], 4), 'bal' => bcsub($t['bal'], $p['bal'], 4)];
+            $rows[] = ['currency' => $c, 'today' => $t, 'prev' => $p, 'diff' => $d];
+            foreach (['today' => $t, 'prev' => $p, 'diff' => $d] as $k => $v) {
+                foreach (['cr', 'dr', 'bal'] as $f) {
+                    $usd[$k][$f] = bcadd($usd[$k][$f], $c->toUsd($v[$f]), 4);
+                }
+            }
+        }
+        usort($rows, fn ($a, $b) => [$a['currency']->is_base ? 0 : 1, $a['currency']->sort] <=> [$b['currency']->is_base ? 0 : 1, $b['currency']->sort]);
+
+        return ['day' => $day, 'prev' => $prev, 'rows' => $rows, 'usd' => $usd];
+    }
+
     public function render()
     {
         $canVoided = auth()->user()->can('transactions.view_voided');
@@ -66,6 +115,7 @@ class Journal extends Component
 
         return view('livewire.tenant.journal', [
             'txs' => $txs,
+            'days' => $this->days(),
             'types' => ['deposit', 'withdrawal', 'transfer', 'exchange', 'hawala_out', 'hawala_in', 'expense', 'legacy'],
             'users' => User::query()->orderBy('name')->get(['id', 'name']),
             'canVoided' => $canVoided,

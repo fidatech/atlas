@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Tenant\Accounts\Form;
+use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Settings\Company;
 use App\Models\Account;
 use App\Models\Currency;
@@ -81,6 +82,24 @@ class TenantPagesTest extends TestCase
         foreach (['/settings', '/settings/users', '/settings/roles', '/reports/profit', '/administration'] as $path) {
             $this->get($this->base.$path)->assertForbidden();
         }
+    }
+
+    public function test_journal_shows_today_yesterday_and_the_difference(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $usd = Currency::where('code', 'USD')->first();
+            $a = Account::where('number', 2)->first();
+            app(Posting::class)->entry($a, $usd, '40', 'debit', true, 'yesterday', now()->subDay()->setTime(10, 0));
+            Livewire::test(Journal::class)
+                ->assertViewHas('days', function ($d) {
+                    $usd = collect($d['rows'])->first(fn ($r) => $r['currency']->code === 'USD');
+
+                    // today: 100 credit and 10 USD sold in an account exchange; yesterday: 40 debit
+                    return $usd['today']['cr'] === '100.0000' && $usd['today']['dr'] === '10.0000'
+                        && $usd['prev']['dr'] === '40.0000' && $usd['diff']['bal'] === '130.0000';
+                });
+        });
     }
 
     public function test_hub_pages_show_only_the_cards_the_user_may_open(): void
