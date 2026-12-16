@@ -67,6 +67,12 @@
                     @foreach (\App\Http\Middleware\SetLocale::LOCALES as $c => $l)<option value="{{ $c }}">{{ $l }}</option>@endforeach
                 </select>
             </div>
+            <div><label class="field-label" for="calendar">{{ __('Default calendar') }}</label>
+                <select id="calendar" wire:model="calendar" class="select">
+                    <option value="gregorian">{{ __('Gregorian') }}</option><option value="shamsi">{{ __('Hijri Shamsi') }}</option><option value="qamari">{{ __('Hijri Qamari') }}</option>
+                </select>
+                <p class="field-help">{{ __('Each user can choose their own from the top bar.') }}</p>
+            </div>
             <div><label class="field-label" for="statement_footer">{{ __('Text at the bottom of printed statements') }}</label><textarea id="statement_footer" wire:model="statement_footer" rows="2" class="input h-auto py-3"></textarea></div>
             <button class="btn-brand">{!! icon('check') !!} {{ __('Save') }}</button>
         </form>

@@ -29,7 +29,7 @@
                     <div class="text-[12.5px] text-muted truncate">
                         {{ $in ? __('From') : __('Via') }} {{ $h->partner?->name }}@if ($h->sender_name) · {{ __('Sender') }}: {{ $h->sender_name }}@endif @if ($h->receiver_phone) · <span class="num">{{ $h->receiver_phone }}</span>@endif
                     </div>
-                    <div class="text-[11.5px] text-muted num">{{ $h->posted_at->format('Y-m-d H:i') }} ·
+                    <div class="text-[11.5px] text-muted num">{{ $h->posted_at->cal(true) }} ·
                         <span class="{{ $h->status === 'pending' ? 'text-accent-ink font-bold' : '' }}">{{ __('hawala.'.$h->status) }}</span>
                     </div>
                 </div>

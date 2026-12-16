@@ -32,6 +32,7 @@ Route::middleware(['web', InitializeTenancyByDomain::class, PreventAccessFromCen
     Route::middleware(['auth', 'seen', 'subscription'])->group(function () {
         Route::get('/subscription-expired', [AuthController::class, 'expired'])->name('subscription.expired');
 
+        Route::get('/calendar/{calendar}', [AuthController::class, 'calendar'])->name('calendar');
         Route::get('/lookup/accounts', [LookupController::class, 'accounts'])->name('lookup.accounts');
         Route::get('/', Tenant\Dashboard::class)->name('dashboard');
         Route::get('/more', Tenant\More::class)->name('more');

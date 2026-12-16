@@ -1,5 +1,5 @@
 <div class="space-y-3">
-    <div class="grid grid-cols-2 sm:grid-cols-[1fr_150px_150px_150px] gap-2 print:hidden">
+    <div class="grid grid-cols-2 sm:grid-cols-[1fr_150px_150px_auto] gap-2 print:hidden">
         <div class="relative col-span-2 sm:col-span-1">
             <input type="search" wire:model.live.debounce.400ms="q" class="input ps-10" placeholder="{{ __('Number or description') }}">
             <span class="absolute inset-y-0 start-3 flex items-center text-muted pointer-events-none">{!! icon('search', 'w-[18px] h-[18px]') !!}</span>
@@ -12,7 +12,7 @@
             <option value="">{{ __('All users') }}</option>
             @foreach ($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach
         </select>
-        <input type="date" wire:model.live="date" class="input num col-span-2 sm:col-span-1" dir="ltr">
+        <x-date-input model="date" live class="col-span-2 sm:col-span-1" />
     </div>
     @php $ex = array_filter(['q' => $q, 'type' => $type, 'user' => $user, 'date' => $date, 'status' => $status === 'voided' ? 'voided' : null]); @endphp
     <div class="flex flex-wrap items-center justify-between gap-2 print:hidden">
@@ -31,8 +31,8 @@
     @php
         $isToday = $days['day']->isToday();
         $boxes = [
-            'today' => [$isToday ? __('Today') : __('This day'), $days['day']->format('Y-m-d'), 'brand'],
-            'prev' => [$isToday ? __('Yesterday') : __('Day before'), $days['prev']->format('Y-m-d'), 'muted'],
+            'today' => [$isToday ? __('Today') : __('This day'), $days['day']->cal(), 'brand'],
+            'prev' => [$isToday ? __('Yesterday') : __('Day before'), $days['prev']->cal(), 'muted'],
             'diff' => [__('Difference'), __('today − yesterday'), 'accent'],
         ];
     @endphp

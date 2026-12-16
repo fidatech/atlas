@@ -28,7 +28,7 @@
         <div class="{{ $narrow ? '' : 'text-end' }}">
             <div class="font-extrabold text-brand {{ $narrow ? 'text-[14px]' : 'text-[16px]' }}">{{ $title }}</div>
             <div class="num font-bold" dir="ltr">#{{ $tx->number }}</div>
-            <div class="num text-[11.5px] text-muted" dir="ltr">{{ $tx->posted_at->format('Y-m-d H:i') }}</div>
+            <div class="num text-[11.5px] text-muted" dir="ltr">{{ $tx->posted_at->cal(true) }}</div>
         </div>
     </header>
 
@@ -58,7 +58,7 @@
         <div class="border-t border-ink/40 pt-1.5">{{ __('Customer signature') }}</div>
         <div class="border-t border-ink/40 pt-1.5">{{ __('Cashier signature') }}</div>
     </footer>
-    <p class="mt-4 text-center text-[10.5px] text-muted num" dir="ltr">{{ now()->format('Y-m-d H:i') }}</p>
+    <p class="mt-4 text-center text-[10.5px] text-muted num" dir="ltr">{{ now()->cal(true) }}</p>
 </main>
 @if (request()->boolean('print'))<script>window.addEventListener('load', () => setTimeout(() => window.print(), 350));</script>@endif
 </body>

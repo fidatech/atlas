@@ -5,7 +5,7 @@
         @endcan
     </x-slot:actions>
     <div class="flex flex-wrap gap-2 items-center">
-        <input type="date" wire:model.live="date" class="input w-auto num" dir="ltr">
+        <x-date-input model="date" live class="w-auto" />
         <span class="chip bg-chip text-muted h-8 px-3">{{ __(':n exchanges', ['n' => $count]) }}</span>
         @if ($profit !== null)
             <span class="chip bg-white border border-line h-8 px-3">{{ __('Profit') }}: <x-amount :value="$profit" currency="USD" /></span>
@@ -27,7 +27,7 @@
                 </div>
                 <div class="text-end shrink-0">
                     @if ($profit !== null && $ex->profit_usd !== null)<x-amount :value="$ex->profit_usd" currency="$" class="text-[13px]" />@endif
-                    <div class="text-[11.5px] text-muted num">{{ $ex->posted_at->format('Y-m-d H:i') }}</div>
+                    <div class="text-[11.5px] text-muted num">{{ $ex->posted_at->cal(true) }}</div>
                 </div>
                 @if (! $ex->legacy_exchange_id && auth()->user()->can('exchanges.void'))
                     <button type="button" wire:click="void({{ $ex->id }})" wire:confirm="{{ __('Delete exchange #:n?', ['n' => $ex->number]) }}" class="w-9 h-9 rounded-lg text-muted hover:text-debit hover:bg-debit-soft flex items-center justify-center">{!! icon('trash', 'w-4 h-4') !!}</button>

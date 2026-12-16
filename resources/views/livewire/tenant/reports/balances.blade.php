@@ -47,7 +47,7 @@
             </select>
             <x-export-menu :pdf="route('export.balances', ['side' => $side, 'format' => 'pdf'] + $q)" :excel="route('export.balances', ['side' => $side, 'format' => 'xlsx'] + $q)" />
         </div>
-        <div class="hidden print:block px-1 pb-3"><div class="font-extrabold text-[18px]">{{ setting('company_name', tenant('name')) }}</div><div>{{ $debtors ? __('Debtors') : __('Creditors') }} · {{ $cur?->code }} · <span class="num">{{ now()->format('Y-m-d') }}</span></div></div>
+        <div class="hidden print:block px-1 pb-3"><div class="font-extrabold text-[18px]">{{ setting('company_name', tenant('name')) }}</div><div>{{ $debtors ? __('Debtors') : __('Creditors') }} · {{ $cur?->code }} · <span class="num">{{ now()->cal() }}</span></div></div>
         <div class="overflow-x-auto" wire:loading.class="opacity-60">
             <table class="t">
                 <thead><tr>
@@ -63,7 +63,7 @@
                             <span class="block text-[12px] text-muted">{{ __('account.'.$r->type) }} · <span class="num">#{{ $r->number }}</span></span></td>
                         <td class="num max-sm:hidden" dir="ltr">{{ $r->phone }}</td>
                         <td class="max-md:hidden">{{ $r->grade }}</td>
-                        <td class="num text-muted max-md:hidden" dir="ltr">{{ substr((string) $r->updated_at, 0, 10) }}</td>
+                        <td class="num text-muted max-md:hidden" dir="ltr">{{ cal_date($r->updated_at) }}</td>
                         <td class="text-end num font-extrabold text-{{ $tone }}">{{ money($r->amount) }}</td>
                         <td class="text-end whitespace-nowrap print:hidden">
                             @if ($wa)<a href="{{ $wa }}" target="_blank" rel="noopener" class="act-btn text-credit hover:bg-credit-soft" title="{{ $debtors ? __('Send a reminder on WhatsApp') : __('WhatsApp') }}" aria-label="{{ __('WhatsApp') }} {{ $r->name }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>@endif

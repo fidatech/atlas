@@ -142,6 +142,10 @@
     .menu-link[aria-expanded='true'] .menu-arrow { transform: rotate(90deg); }
     .menu-item.active > .menu-link { @apply bg-brand-soft text-brand; }
     .menu-item.active:not(.has-sub) > .menu-link::before { content: ''; @apply absolute -start-3 top-2 bottom-2 w-[3px] rounded-e-[3px] bg-brand; }
+    /* The pages of a menu entry, as tabs at the top of the page */
+    .subnav { @apply flex gap-1 overflow-x-auto mb-4 lg:mb-5 p-1 bg-white border border-[#E6ECEF] rounded-[12px] shadow-[0_1px_2px_rgba(18,28,45,.04)]; scrollbar-width: none; }
+    .subnav-link { @apply shrink-0 h-[36px] px-3.5 rounded-[8px] inline-flex items-center text-[13px] font-semibold text-[#44535A] whitespace-nowrap transition-colors hover:bg-[#F3F7F8] hover:text-brand; }
+    .subnav-link[aria-current='page'] { @apply bg-brand text-white shadow-[0_4px_12px_-4px_rgba(14,74,92,.6)]; }
     .menu-badge { @apply min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-ink text-[10.5px] font-extrabold inline-flex items-center justify-center; }
     .menu-sub { @apply list-none p-0 mt-0.5 mb-1.5; }
     .menu-sublink { @apply relative block py-[7px] pe-3 ps-[46px] rounded-[8px] text-[13px] font-medium text-[#44535A] truncate transition-colors; }

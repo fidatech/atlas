@@ -29,6 +29,7 @@ class User extends Authenticatable
         'notify_prefs',
         'last_seen_at',
         'staff_role',
+        'calendar',
     ];
 
     /** Notification kinds a user can switch off in their profile. */

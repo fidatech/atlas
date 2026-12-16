@@ -42,7 +42,7 @@ class Nav
 
             ['heading' => __('Daily work')],
             ['label' => __('Accounts'), 'icon' => 'address-book', 'children' => [
-                $link(__('All accounts'), route('accounts.index'), $is('accounts.index', 'accounts.show', 'accounts.edit') && $q('type') === '', 'accounts.view'),
+                $link(__('All accounts'), route('accounts.index'), ($is('accounts.index') && $q('type') === '') || $is('accounts.show', 'accounts.edit'), 'accounts.view'),
                 $link(__('Customers'), route('accounts.index', ['type' => 'customer']), $is('accounts.index') && $q('type') === 'customer', 'accounts.view'),
                 $link(__('Sarafs'), route('accounts.index', ['type' => 'saraf']), $is('accounts.index') && $q('type') === 'saraf', 'accounts.view'),
                 $link(__('Banks'), route('accounts.index', ['type' => 'bank']), $is('accounts.index') && $q('type') === 'bank', 'accounts.view'),
@@ -59,9 +59,7 @@ class Nav
                 $link(__('New exchange'), route('exchanges.create'), $is('exchanges.create'), 'exchanges.create'),
             ]],
             ['label' => __('Hawala'), 'icon' => 'paper-plane', 'badge' => $pendingIn, 'children' => [
-                $link(__('To pay'), route('hawalas.index', ['tab' => 'in']), $is('hawalas.index') && in_array($q('tab'), ['', 'in'], true), 'hawalas.view'),
-                $link(__('Sent'), route('hawalas.index', ['tab' => 'out']), $is('hawalas.index') && $q('tab') === 'out', 'hawalas.view'),
-                $link(__('All hawalas'), route('hawalas.index', ['tab' => 'all']), $is('hawalas.index') && $q('tab') === 'all', 'hawalas.view'),
+                $link(__('Hawalas'), route('hawalas.index'), $is('hawalas.index'), 'hawalas.view'),
                 $link(__('New hawala'), route('hawalas.create'), $is('hawalas.create'), 'hawalas.create'),
             ]],
             $u->can('expenses.view') || $u->can('expenses.create') ? ['label' => __('Expenses'), 'icon' => 'receipt', 'url' => route('expenses.index'), 'current' => $is('expenses.*')] : null,

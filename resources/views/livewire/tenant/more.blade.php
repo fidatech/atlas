@@ -29,5 +29,13 @@
             @endforeach
         </div>
     </section>
+    <section>
+        <div class="px-1 pb-1.5 text-[12.5px] font-bold text-muted">{{ __('Calendar') }} · <span class="num" dir="ltr">{{ now()->cal() }}</span></div>
+        <div class="seg">
+            @foreach (['shamsi' => __('Hijri Shamsi'), 'qamari' => __('Hijri Qamari'), 'gregorian' => __('Gregorian')] as $code => $label)
+                <a href="{{ route('calendar', $code) }}" class="seg-item" aria-current="{{ \App\Support\Cal::current() === $code ? 'true' : 'false' }}">{{ $label }}</a>
+            @endforeach
+        </div>
+    </section>
     <form method="POST" action="{{ route('logout') }}">@csrf<button class="btn-ghost w-full text-debit">{!! icon('logout') !!} {{ __('Sign out') }}</button></form>
 </div>

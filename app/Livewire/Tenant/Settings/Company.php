@@ -4,6 +4,7 @@ namespace App\Livewire\Tenant\Settings;
 
 use App\Http\Controllers\Tenant\BrandController;
 use App\Models\Setting;
+use App\Support\Cal;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -23,6 +24,8 @@ class Company extends Component
 
     public string $locale = 'fa';
 
+    public string $calendar = 'gregorian';
+
     public string $statement_footer = '';
 
     public $logo = null;
@@ -38,6 +41,7 @@ class Company extends Component
         $this->company_email = (string) Setting::get('company_email', '');
         $this->company_address = (string) Setting::get('company_address', '');
         $this->locale = (string) (Setting::get('locale') ?: tenant('locale') ?: 'fa');
+        $this->calendar = (string) (Setting::get('calendar') ?: 'gregorian');
         $this->statement_footer = (string) Setting::get('statement_footer', '');
     }
 
@@ -103,6 +107,7 @@ class Company extends Component
             'company_email' => 'nullable|email|max:150',
             'company_address' => 'nullable|string|max:255',
             'locale' => 'required|in:ps,fa,en',
+            'calendar' => 'required|in:gregorian,shamsi,qamari',
             'statement_footer' => 'nullable|string|max:500',
         ], [], ['phones.*' => __('phone'), 'company_email' => __('email')]);
 
@@ -113,6 +118,8 @@ class Company extends Component
         Setting::put('company_email', $data['company_email'] ?: null);
         Setting::put('company_address', $data['company_address'] ?: null);
         Setting::put('locale', $data['locale']);
+        Setting::put('calendar', $data['calendar']);
+        Cal::forget();
         Setting::put('statement_footer', $data['statement_footer'] ?: null);
         $this->phones = $phones ?: [''];
         activity('settings')->log('company settings updated');
