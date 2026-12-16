@@ -17,6 +17,17 @@ $labels = [
             <div><label class="field-label">{{ __('Phone') }}</label><input wire:model="phone" type="tel" class="input" dir="ltr"></div>
             <button class="btn-brand">{{ __('Save') }}</button>
         </form>
+        <section class="card p-4 space-y-3" id="language">
+            <div>
+                <div class="font-extrabold">{{ __('Language') }}</div>
+                <div class="text-[12.5px] text-muted">{{ __('Only for you. The company language is set in Settings.') }}</div>
+            </div>
+            <div class="seg">
+                @foreach (\App\Http\Middleware\SetLocale::LOCALES as $code => $label)
+                    <a href="{{ route('language', $code) }}" class="seg-item" aria-current="{{ app()->getLocale() === $code ? 'true' : 'false' }}">{{ $label }}</a>
+                @endforeach
+            </div>
+        </section>
         <form wire:submit="savePassword" class="card p-4 space-y-3">
             <div class="font-extrabold">{{ __('Change password') }}</div>
             <div><label class="field-label">{{ __('Current password') }}</label><input wire:model="current" type="password" class="input" dir="ltr" autocomplete="current-password">@error('current')<p class="error">{{ $message }}</p>@enderror</div>

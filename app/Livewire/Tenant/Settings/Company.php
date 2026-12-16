@@ -13,7 +13,7 @@ class Company extends Component
 
     public string $company_address = '';
 
-    public string $locale = 'ps';
+    public string $locale = 'fa';
 
     public string $statement_footer = '';
 
@@ -22,7 +22,7 @@ class Company extends Component
         $this->company_name = (string) Setting::get('company_name', tenant('name'));
         $this->company_phone = (string) Setting::get('company_phone', '');
         $this->company_address = (string) Setting::get('company_address', '');
-        $this->locale = (string) (Setting::get('locale') ?: tenant('locale') ?: 'ps');
+        $this->locale = (string) (Setting::get('locale') ?: tenant('locale') ?: 'fa');
         $this->statement_footer = (string) Setting::get('statement_footer', '');
     }
 

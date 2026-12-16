@@ -37,7 +37,7 @@ Run these on the server as well:
 | `https://<client>.<ATLAS_CLIENT_DOMAIN>` | Client staff | Home (cash per currency), accounts and statements, credit/debit, transfer, exchange, hawala, expenses, reports, notifications, settings |
 | `https://<central domain>/admin` | You | Clients, domains, plans, subscriptions and payments, old-system import |
 
-- Languages: Pashto (default), Dari, English — per user, RTL for Pashto and Dari. Strings live in `lang/*.json`.
+- Languages: Dari (default), Pashto, English. The company sets its default in Settings; each user can pick their own (sign-in page, Profile, More). RTL for Dari and Pashto. Strings live in `lang/*.json`.
 - Roles: Owner (everything), Manager, Cashier, Viewer; permissions per role are editable in Settings.
 - Notifications (bell, polled once a minute while the tab is open): entries added, edited, deleted or restored by
   someone else, incoming hawalas waiting to be paid, subscription ending. Each user chooses what they receive.

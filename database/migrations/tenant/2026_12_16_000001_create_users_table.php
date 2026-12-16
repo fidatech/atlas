@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
-            $table->string('locale', 5)->default('ps');
+            $table->string('locale', 5)->nullable(); // null = company language
             $table->boolean('is_active')->default(true);
             $table->unsignedBigInteger('legacy_id')->nullable()->unique();
             $table->rememberToken();

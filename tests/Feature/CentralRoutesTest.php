@@ -12,4 +12,11 @@ class CentralRoutesTest extends TestCase
         $this->get('http://localhost/admin')->assertRedirect();
         $this->get('http://localhost/admin/login')->assertOk()->assertSee('Atlas');
     }
+
+    public function test_dari_is_the_default_language_and_can_be_changed(): void
+    {
+        $this->get('http://localhost/admin/login')->assertSee('lang="fa" dir="rtl"', false);
+        $this->get('http://localhost/language/en')->assertRedirect();
+        $this->get('http://localhost/admin/login')->assertSee('lang="en" dir="ltr"', false);
+    }
 }

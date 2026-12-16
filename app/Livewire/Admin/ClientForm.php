@@ -23,7 +23,7 @@ class ClientForm extends Component
 
     public string $domain = '';
 
-    public string $locale = 'ps';
+    public string $locale = 'fa';
 
     public ?string $planId = null;
 
@@ -64,7 +64,7 @@ class ClientForm extends Component
                 app(TenantSetup::class)->run(true);
                 Setting::put('company_name', $this->name);
                 Setting::put('locale', $this->locale);
-                $owner = User::query()->create(['name' => $this->ownerName, 'email' => $this->ownerEmail, 'password' => $this->ownerPassword, 'locale' => $this->locale, 'is_active' => true]);
+                $owner = User::query()->create(['name' => $this->ownerName, 'email' => $this->ownerEmail, 'password' => $this->ownerPassword, 'is_active' => true]);
                 $owner->assignRole('Owner');
             });
             Subscription::query()->create([
