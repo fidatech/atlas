@@ -29,6 +29,7 @@
     "log.edited": "edited a transaction",
     "log.import": "Import",
     "log.ledger": "Ledger",
+    "log.logo changed": "changed the logo",
     "log.rate changed": "changed a rate",
     "log.rates": "Rates",
     "log.role permissions updated": "changed role permissions",

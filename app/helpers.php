@@ -54,3 +54,15 @@ if (! function_exists('parse_amount')) {
         return preg_match('/^\d+(\.\d{1,4})?$/', $s) ? $s : (preg_match('/^\d+\.\d+$/', $s) ? bcadd($s, '0', 4) : '');
     }
 }
+
+if (! function_exists('company_logo_url')) {
+    /** URL of the client's logo, or null when it has none (the first letter of the name is shown instead). */
+    function company_logo_url(): ?string
+    {
+        if (! tenancy()->initialized || ! ($v = setting('logo_version'))) {
+            return null;
+        }
+
+        return route('brand.logo', ['v' => $v]);
+    }
+}

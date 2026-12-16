@@ -19,7 +19,11 @@
         <svg class="absolute inset-0 w-full h-full opacity-[.09]" aria-hidden="true"><defs><pattern id="g" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 14h28M14 0v28" stroke="#E8A33D" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>
         <svg class="absolute -bottom-24 -end-24 w-80 h-80 opacity-[.14] hidden lg:block" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#E8A33D" stroke-width="12"/></svg>
         <div class="relative flex items-center gap-3">
-            <img src="/img/icon.svg" width="44" height="44" class="rounded-[13px] ring-1 ring-white/20" alt="">
+            @if ($logo = company_logo_url())
+                <img src="{{ $logo }}" width="44" height="44" class="w-11 h-11 rounded-[13px] bg-white object-contain p-0.5" alt="">
+            @else
+                <img src="/img/icon.svg" width="44" height="44" class="rounded-[13px] ring-1 ring-white/20" alt="">
+            @endif
             <div>
                 <div class="font-extrabold text-[18px] leading-tight">{{ $brand ?? 'Fida ERP' }}</div>
                 <div class="text-[12.5px] text-white/70">{{ $tagline ?? __('Fida ERP · sarafi accounting') }}</div>

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Tenant\AuthController;
+use App\Http\Controllers\Tenant\BrandController;
 use App\Http\Controllers\Tenant\LookupController;
 use App\Http\Controllers\Tenant\StatementExportController;
 use App\Livewire\Tenant;
@@ -16,6 +17,7 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 
 Route::middleware(['web', InitializeTenancyByDomain::class, PreventAccessFromCentralDomains::class, 'locale'])->group(function () {
     Route::get('/manifest.webmanifest', [AuthController::class, 'manifest'])->name('manifest');
+    Route::get('/brand/logo.png', [BrandController::class, 'logo'])->name('brand.logo');
 
     Route::middleware('guest')->group(function () {
         Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
