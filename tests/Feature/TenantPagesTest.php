@@ -3,12 +3,16 @@
 namespace Tests\Feature;
 
 use App\Livewire\Tenant\Accounts\Form;
+use App\Livewire\Tenant\Settings\Company;
 use App\Models\Account;
 use App\Models\Currency;
+use App\Models\Setting;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Ledger\Posting;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Feature\Concerns\UsesClient;
 use Tests\TestCase;
@@ -101,5 +105,26 @@ class TenantPagesTest extends TestCase
             $this->assertSame('+93 700 111 222', $a->phone);
             $this->assertNull($a->grade_id);
         });
+    }
+
+    public function test_company_settings_keep_logo_phones_email_and_address(): void
+    {
+        Storage::fake('local');
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $png = UploadedFile::fake()->image('logo.png', 900, 600);
+            Livewire::test(Company::class)
+                ->set('logo', $png)->assertHasNoErrors()
+                ->set('phones', ['+93 700 000 001', ''])->call('addPhone')->set('phones.2', '+93 700 000 002')
+                ->set('company_email', 'info@sarafi.af')->set('company_address', 'Sarai Shahzada, Kabul')
+                ->call('save')->assertHasNoErrors();
+
+            $this->assertSame(['+93 700 000 001', '+93 700 000 002'], Setting::list('company_phones'));
+            $this->assertSame('info@sarafi.af', Setting::get('company_email'));
+            $this->assertNotNull(Setting::get('logo_version'));
+            [$w, $h] = getimagesizefromstring(Storage::disk('local')->get('branding/logo.png'));
+            $this->assertSame([512, 341], [$w, $h]);
+        });
+        $this->get($this->base.'/brand/logo.png')->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 }

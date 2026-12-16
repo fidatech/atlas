@@ -25,7 +25,7 @@
     {{-- Desktop sidebar --}}
     <aside class="hidden lg:flex flex-col gap-0.5 w-[248px] shrink-0 bg-side border-e border-side-line px-3.5 py-[18px] sticky top-0 h-dvh overflow-y-auto print:hidden">
         <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-2.5 px-2 pb-3.5">
-            <span class="w-10 h-10 rounded-xl bg-brand text-page flex items-center justify-center font-extrabold text-lg">{{ mb_substr($company, 0, 1) }}</span>
+            <x-company-badge :name="$company" />
             <span class="min-w-0">
                 <span class="block font-extrabold text-[15px] truncate">{{ $company }}</span>
                 <span class="block text-xs text-[#5E6F74]">{{ __('Fida ERP · sarafi accounting') }}</span>
@@ -71,7 +71,7 @@
                 @isset($back)
                     <a href="{{ $back }}" wire:navigate class="icon-btn w-10 h-10 lg:hidden">{!! icon('back', 'w-5 h-5 '.($rtl ? '' : 'rotate-180')) !!}</a>
                 @else
-                    <span class="w-9 h-9 rounded-xl bg-brand text-page flex items-center justify-center font-extrabold lg:hidden">{{ mb_substr($company, 0, 1) }}</span>
+                    <x-company-badge :name="$company" size="w-9 h-9" text="text-base" class="lg:hidden" />
                 @endisset
                 <div class="flex-1 min-w-0">
                     <h1 class="font-extrabold text-[17px] lg:text-[21px] truncate">{{ $title ?? __('Home') }}</h1>

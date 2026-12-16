@@ -57,9 +57,19 @@
     </section>
 
     {{-- Print header --}}
-    <div class="hidden print:block mb-2">
-        <div class="font-extrabold text-lg">{{ setting('company_name', tenant('name')) }} — {{ __('Account statement') }}</div>
-        <div>{{ $account->name }} (#{{ $account->number }}) · {{ $cur?->name() }} · {{ now()->format('Y-m-d H:i') }}</div>
+    @php $phones = \App\Models\Setting::list('company_phones') ?: array_filter([setting('company_phone')]); @endphp
+    <div class="hidden print:flex items-start gap-4 pb-3 mb-3 border-b-2 border-ink">
+        <x-company-badge :name="setting('company_name', tenant('name'))" size="w-16 h-16" text="text-2xl" />
+        <div class="flex-1">
+            <div class="font-extrabold text-xl">{{ setting('company_name', tenant('name')) }}</div>
+            @if (setting('company_address'))<div class="text-[12.5px]">{{ setting('company_address') }}</div>@endif
+            <div class="text-[12.5px] num" dir="ltr">{{ implode(' · ', array_filter(array_merge($phones, [setting('company_email')]))) }}</div>
+        </div>
+        <div class="text-end text-[12.5px]">
+            <div class="font-extrabold text-[15px]">{{ __('Account statement') }}</div>
+            <div>{{ $account->name }} (#{{ $account->number }})</div>
+            <div>{{ $cur?->name() }} · <span class="num">{{ now()->format('Y-m-d H:i') }}</span></div>
+        </div>
     </div>
 
     @if ($statement)
