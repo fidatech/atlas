@@ -50,6 +50,8 @@ Route::middleware(['web', InitializeTenancyByDomain::class, PreventAccessFromCen
 
         Route::get('/expenses', Tenant\Expenses::class)->middleware('permission:expenses.view|expenses.create')->name('expenses.index');
 
+        Route::get('/reports', Tenant\ReportsHub::class)->middleware('permission:reports.view')->name('reports');
+        Route::get('/administration', Tenant\AdministrationHub::class)->name('administration');
         Route::get('/reports/cash', Tenant\Reports\Cash::class)->middleware('permission:reports.view')->name('reports.cash');
         Route::get('/reports/balances', Tenant\Reports\Balances::class)->middleware('permission:reports.view')->name('reports.balances');
         Route::get('/reports/profit', Tenant\Reports\Profit::class)->middleware('permission:reports.profit')->name('reports.profit');

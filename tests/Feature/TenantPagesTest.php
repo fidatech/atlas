@@ -65,7 +65,7 @@ class TenantPagesTest extends TestCase
         $accountId = $this->client->run(fn () => Account::where('number', 2)->value('id'));
         $usd = $this->client->run(fn () => Currency::where('code', 'USD')->value('id'));
         foreach (['/', '/more', '/accounts', '/accounts/new', "/accounts/{$accountId}", "/accounts/{$accountId}/edit", '/entry', '/entry?mode=transfer',
-            '/journal', '/exchanges', '/exchanges/new', '/hawalas', '/hawalas?tab=all', '/hawalas/new', '/expenses', '/reports/cash',
+            '/journal', '/exchanges', '/exchanges/new', '/hawalas', '/hawalas?tab=all', '/hawalas/new', '/expenses', '/reports', '/administration', '/reports/cash',
             '/reports/balances', '/reports/profit', '/notifications', '/profile', '/settings', '/settings/currencies', '/settings/grades',
             '/settings/users', '/settings/roles', '/settings/activity', '/manifest.webmanifest', '/lookup/accounts?q=Kam'] as $path) {
             $this->get($this->base.$path)->assertOk();
@@ -78,8 +78,23 @@ class TenantPagesTest extends TestCase
     {
         $this->as('cashier@test.af');
         $this->get($this->base.'/entry')->assertOk();
-        foreach (['/settings', '/settings/users', '/settings/roles', '/reports/profit'] as $path) {
+        foreach (['/settings', '/settings/users', '/settings/roles', '/reports/profit', '/administration'] as $path) {
             $this->get($this->base.$path)->assertForbidden();
+        }
+    }
+
+    public function test_hub_pages_show_only_the_cards_the_user_may_open(): void
+    {
+        $this->as('owner@test.af');
+        $this->get($this->base.'/reports')->assertOk()->assertSee(__('Profit & loss'))->assertSee(__('Debtors & creditors'));
+        $this->get($this->base.'/administration')->assertOk()->assertSee(__('Roles & permissions'))->assertSee(__('Currencies & rates'));
+        $this->get($this->base.'/')->assertSee(route('administration', [], false), false);
+
+        $this->as('cashier@test.af');
+        $page = $this->get($this->base.'/');
+        $page->assertOk()->assertDontSee('/administration"', false);
+        if ($this->client->run(fn () => User::where('email', 'cashier@test.af')->first()->can('reports.view'))) {
+            $this->get($this->base.'/reports')->assertOk()->assertDontSee(__('Profit & loss'));
         }
     }
 

@@ -65,6 +65,6 @@ class Profit extends Component
         $net = bcsub(bcadd(bcadd($exchange, $commission, 4), $otherIncome, 4), $expenses, 4);
 
         return view('livewire.tenant.reports.profit', compact('exchange', 'exchangeCount', 'commission', 'otherIncome', 'expenses', 'expenseBy', 'expenseAccounts', 'net', 'from', 'to'))
-            ->title(__('Profit & loss'));
+            ->title(__('Profit & loss'))->layoutData(['back' => route('reports')]);
     }
 }

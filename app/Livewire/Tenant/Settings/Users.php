@@ -71,6 +71,6 @@ class Users extends Component
         return view('livewire.tenant.settings.users', [
             'users' => User::query()->with('roles')->orderByDesc('is_active')->orderBy('name')->get(),
             'roles' => Role::query()->orderBy('id')->pluck('name'),
-        ])->title(__('Users'));
+        ])->title(__('Users'))->layoutData(['back' => route('administration')]);
     }
 }

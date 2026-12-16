@@ -109,6 +109,6 @@ class Currencies extends Component
         return view('livewire.tenant.settings.currencies', [
             'currencies' => Currency::query()->orderByDesc('is_base')->orderBy('sort')->orderBy('id')->get(),
             'history' => ExchangeRate::query()->with('currency:id,code')->latest('effective_at')->limit(10)->get(),
-        ])->title(__('Currencies & rates'));
+        ])->title(__('Currencies & rates'))->layoutData(['back' => route('administration')]);
     }
 }

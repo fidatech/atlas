@@ -56,6 +56,6 @@ class Grades extends Component
     {
         return view('livewire.tenant.settings.grades', [
             'grades' => AccountGrade::query()->withCount('accounts')->orderBy('sort')->orderBy('code')->get(),
-        ])->title(__('Account grades'));
+        ])->title(__('Account grades'))->layoutData(['back' => route('administration')]);
     }
 }

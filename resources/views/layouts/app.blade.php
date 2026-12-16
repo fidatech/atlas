@@ -5,6 +5,9 @@
     $company = setting('company_name', tenant('name'));
     $user = auth()->user();
     $pendingIn = \Illuminate\Support\Facades\Cache::remember('tenant:'.tenant('id').':pending_in', 60, fn () => \App\Models\Hawala::where('direction', 'in')->where('status', 'pending')->count());
+    $pageTitle = $title ?? __('Home');
+    $quick = array_filter(Nav::quick(), fn ($q) => $user->can($q['can']));
+    $showQuick = request()->routeIs('dashboard');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
@@ -13,124 +16,185 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0E4A5C">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? __('Atlas') }} · {{ $company }}</title>
+    <title>{{ $pageTitle }} · {{ $company }}</title>
     <link rel="manifest" href="{{ route('manifest') }}">
-    <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="{{ company_logo_url() ?? '/img/icon.svg' }}">
     <link rel="apple-touch-icon" href="/img/icon-192.png">
     <link rel="preload" href="/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-dvh">
-<div class="lg:flex min-h-dvh">
-    {{-- Desktop sidebar --}}
-    <aside class="hidden lg:flex flex-col gap-0.5 w-[248px] shrink-0 bg-side border-e border-side-line px-3.5 py-[18px] sticky top-0 h-dvh overflow-y-auto print:hidden">
-        <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-2.5 px-2 pb-3.5">
-            <x-company-badge :name="$company" />
-            <span class="min-w-0">
-                <span class="block font-extrabold text-[15px] truncate">{{ $company }}</span>
-                <span class="block text-xs text-[#5E6F74]">{{ __('Fida ERP · sarafi accounting') }}</span>
-            </span>
-        </a>
-        @foreach (Nav::sections() as $section)
-            @php $items = array_filter($section['items'], [Nav::class, 'allowed']); @endphp
-            @continue(! $items)
-            @if (! $loop->first)
-                <div class="px-3 pt-3.5 pb-1.5 text-[11.5px] font-bold text-[#5E6F74]">{{ $section['section'] }}</div>
-            @endif
-            @foreach ($items as $item)
-                <a href="{{ route($item['route']) }}" wire:navigate class="side-link" @if (Nav::active($item)) aria-current="page" @endif>
-                    {!! icon($item['icon'], 'w-[19px] h-[19px] shrink-0') !!}
-                    <span class="flex-1">{{ $item['label'] }}</span>
-                    @if ($item['route'] === 'hawalas.index' && $pendingIn)
-                        <span class="min-w-[22px] h-[22px] px-1.5 rounded-full bg-accent text-ink text-xs font-extrabold inline-flex items-center justify-center num">{{ $pendingIn }}</span>
-                    @endif
-                </a>
-            @endforeach
+<body class="min-h-dvh" x-data="{ drawer: false }" x-on:keydown.window.ctrl.k.prevent="$refs.search?.focus()">
+
+{{-- Sidebar: short list of places; reports and administration live on their own pages --}}
+<aside class="fixed inset-y-0 start-0 z-50 w-[224px] bg-side border-e border-side-line flex flex-col transition-transform print:hidden
+              max-lg:translate-x-[calc(100%*var(--dir))] lg:translate-x-0"
+       :class="drawer && 'max-lg:translate-x-0! shadow-[0_14px_38px_rgba(18,28,45,.18)]'" style="--dir: {{ $rtl ? 1 : -1 }}">
+    <a href="{{ route('dashboard') }}" wire:navigate class="h-[60px] shrink-0 flex items-center gap-2.5 px-4 border-b border-side-line">
+        <x-company-badge :name="$company" size="w-9 h-9" text="text-base" />
+        <span class="min-w-0">
+            <span class="block font-extrabold text-[14.5px] leading-tight truncate">{{ $company }}</span>
+            <span class="block text-[11px] text-[#5E6F74] truncate">{{ __('Fida ERP · sarafi accounting') }}</span>
+        </span>
+    </a>
+    <nav class="flex-1 overflow-y-auto px-2.5 py-3 space-y-0.5">
+        <div class="px-2.5 pb-1.5 text-[10.5px] font-extrabold tracking-wide text-[#5E6F74] uppercase">{{ __('Menu') }}</div>
+        @foreach (array_filter(Nav::main(), [Nav::class, 'allowed']) as $item)
+            <a href="{{ route($item['route']) }}" wire:navigate class="side-link" @if (Nav::active($item)) aria-current="page" @endif>
+                {!! icon($item['icon'], 'w-[18px] h-[18px] shrink-0') !!}
+                <span class="flex-1 truncate">{{ $item['label'] }}</span>
+                @if ($item['route'] === 'hawalas.index' && $pendingIn)
+                    <span class="min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-ink text-[11px] font-extrabold inline-flex items-center justify-center num">{{ $pendingIn }}</span>
+                @endif
+            </a>
         @endforeach
-        <div class="mt-auto pt-4 flex flex-col gap-2.5">
-            @can('transactions.create')
-                <a href="{{ route('entries.create') }}" wire:navigate class="btn-accent w-full">{!! icon('plus') !!} {{ __('New entry') }}</a>
-            @endcan
-            <div class="flex items-center gap-2.5 p-2.5 rounded-[14px] bg-white/70 border border-side-line">
-                <a href="{{ route('profile') }}" wire:navigate class="w-9 h-9 rounded-full bg-brand-soft text-brand font-extrabold flex items-center justify-center">{{ mb_substr($user->name, 0, 1) }}</a>
-                <a href="{{ route('profile') }}" wire:navigate class="flex-1 min-w-0">
-                    <span class="block text-[13.5px] font-bold truncate">{{ $user->name }}</span>
-                    <span class="block text-xs text-muted truncate">{{ __($user->getRoleNames()->first() ?? '') }}</span>
-                </a>
-                <form method="POST" action="{{ route('logout') }}">@csrf
-                    <button class="w-8 h-8 rounded-lg text-muted hover:bg-white flex items-center justify-center" title="{{ __('Sign out') }}">{!! icon('logout', 'w-[18px] h-[18px]') !!}</button>
-                </form>
+    </nav>
+    @can('transactions.create')
+        <div class="p-3 border-t border-side-line">
+            <a href="{{ route('entries.create') }}" wire:navigate class="btn-accent btn-sm w-full h-10">{!! icon('plus', 'w-4 h-4') !!} {{ __('New entry') }}</a>
+        </div>
+    @endcan
+</aside>
+<div x-cloak x-show="drawer" x-transition.opacity class="fixed inset-0 z-40 bg-ink/40 lg:hidden" @click="drawer = false"></div>
+
+<div class="lg:ps-[224px] min-h-dvh flex flex-col">
+    {{-- Top bar --}}
+    <header class="sticky top-0 z-30 h-[60px] bg-white/92 backdrop-blur border-b border-line print:hidden">
+        <div class="h-full flex items-center gap-2.5 px-3 lg:px-6">
+                        @isset($back)
+                <a href="{{ $back }}" wire:navigate class="icon-btn w-10 h-10 lg:hidden" aria-label="{{ __('Back') }}">{!! icon('back', 'w-5 h-5 '.($rtl ? '' : 'rotate-180')) !!}</a>
+            @else
+                <button type="button" class="lg:hidden" @click="drawer = true" aria-label="{{ __('Menu') }}"><x-company-badge :name="$company" size="w-9 h-9" text="text-base" /></button>
+            @endisset
+            <div class="flex-1 min-w-0 lg:hidden">
+                <div class="font-extrabold text-[16px] truncate">{{ $pageTitle }}</div>
+            </div>
+
+            {{-- search: name, number or phone of an account --}}
+            <form action="{{ route('accounts.index') }}" method="GET" class="hidden lg:flex items-center gap-2 w-[300px] h-10 px-3 rounded-[10px] border border-line bg-white text-muted focus-within:border-brand/50">
+                {!! icon('search', 'w-[17px] h-[17px]') !!}
+                <input x-ref="search" name="q" class="flex-1 min-w-0 bg-transparent outline-none text-[13.5px] text-ink placeholder:text-muted" placeholder="{{ __('Search accounts') }}">
+                <span class="flex gap-0.5 text-[10.5px]" dir="ltr"><kbd class="px-1.5 py-0.5 rounded border border-line bg-page">Ctrl</kbd><kbd class="px-1.5 py-0.5 rounded border border-line bg-page">K</kbd></span>
+            </form>
+
+            <div class="flex items-center gap-1.5 lg:ms-auto">
+                <div class="lg:hidden">{{ $actions ?? '' }}</div>
+                <div class="relative hidden sm:block" x-data="{ open: false }" @click.outside="open = false">
+                    <button type="button" @click="open = !open" class="h-10 px-2.5 rounded-[10px] bg-page hover:bg-brand-soft hover:text-brand flex items-center gap-1.5 text-[12.5px] font-bold" title="{{ __('Language') }}">
+                        {!! icon('globe', 'w-[17px] h-[17px]') !!}<span class="uppercase">{{ app()->getLocale() === 'fa' ? 'DA' : strtoupper(app()->getLocale()) }}</span>
+                    </button>
+                    <div x-cloak x-show="open" x-transition class="absolute end-0 mt-2 w-40 card p-1.5 shadow-[0_14px_38px_rgba(18,28,45,.14)] z-50">
+                        @foreach (SetLocale::LOCALES as $code => $label)
+                            <a href="{{ route('language', $code) }}" class="block px-3 py-2 rounded-lg text-[13.5px] {{ app()->getLocale() === $code ? 'bg-brand-soft text-brand font-bold' : 'hover:bg-page' }}">{{ $label }}</a>
+                        @endforeach
+                    </div>
+                </div>
+                <livewire:tenant.bell />
+                <div class="relative hidden lg:block" x-data="{ open: false }" @click.outside="open = false">
+                    <button type="button" @click="open = !open" class="w-10 h-10 rounded-full bg-brand-soft text-brand font-extrabold flex items-center justify-center" title="{{ $user->name }}">{{ mb_substr($user->name, 0, 1) }}</button>
+                    <div x-cloak x-show="open" x-transition class="absolute end-0 mt-2 w-60 card p-1.5 shadow-[0_14px_38px_rgba(18,28,45,.14)] z-50">
+                        <div class="flex items-center gap-2.5 px-2.5 py-2">
+                            <span class="w-10 h-10 rounded-full bg-brand-soft text-brand font-extrabold flex items-center justify-center">{{ mb_substr($user->name, 0, 1) }}</span>
+                            <span class="min-w-0"><span class="block font-bold text-[13.5px] truncate">{{ $user->name }}</span><span class="block text-[12px] text-muted truncate" dir="ltr">{{ $user->email }}</span></span>
+                        </div>
+                        <div class="h-px bg-divider my-1"></div>
+                        <a href="{{ route('profile') }}" wire:navigate class="flex items-center gap-2 px-3 py-2 rounded-lg text-[13.5px] hover:bg-page">{!! icon('users', 'w-4 h-4 text-muted') !!} {{ __('My profile') }}</a>
+                        @if (Nav::canAdminister())
+                            <a href="{{ route('administration') }}" wire:navigate class="flex items-center gap-2 px-3 py-2 rounded-lg text-[13.5px] hover:bg-page">{!! icon('gear', 'w-4 h-4 text-muted') !!} {{ __('Administration') }}</a>
+                        @endif
+                        <div class="h-px bg-divider my-1"></div>
+                        <form method="POST" action="{{ route('logout') }}">@csrf
+                            <button class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[13.5px] text-debit hover:bg-debit-soft">{!! icon('logout', 'w-4 h-4') !!} {{ __('Sign out') }}</button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
-    </aside>
-
-    <div class="flex-1 min-w-0 flex flex-col">
-        {{-- Top bar --}}
-        <header class="sticky top-0 z-30 bg-page/95 backdrop-blur border-b border-line lg:border-b-0 print:hidden">
-            <div class="flex items-center gap-2.5 px-4 lg:px-7 h-[60px] lg:h-[68px]">
-                @isset($back)
-                    <a href="{{ $back }}" wire:navigate class="icon-btn w-10 h-10 lg:hidden">{!! icon('back', 'w-5 h-5 '.($rtl ? '' : 'rotate-180')) !!}</a>
-                @else
-                    <x-company-badge :name="$company" size="w-9 h-9" text="text-base" class="lg:hidden" />
-                @endisset
-                <div class="flex-1 min-w-0">
-                    <h1 class="font-extrabold text-[17px] lg:text-[21px] truncate">{{ $title ?? __('Home') }}</h1>
-                    @isset($subtitle)<p class="text-[12.5px] text-muted truncate">{{ $subtitle }}</p>@endisset
-                </div>
-                {{ $actions ?? '' }}
-                @can('accounts.view')
-                    <a href="{{ route('accounts.index') }}" wire:navigate class="icon-btn w-10 h-10 hidden sm:inline-flex" title="{{ __('Search accounts') }}">{!! icon('search') !!}</a>
-                @endcan
-                <livewire:tenant.bell />
-            </div>
-            <div class="hidden items-center gap-2 px-4 py-1.5 text-[12.5px] font-semibold bg-debit-soft text-debit-ink [html[data-offline]_&]:flex">
-                {!! icon('offline', 'w-4 h-4') !!} {{ __('No internet. You can look at this page; saving needs a connection.') }}
-            </div>
-            @if ($subscription && $subscription->isUsable())
-                @php $until = $subscription->status === 'trial' ? $subscription->trial_ends_at : $subscription->ends_at; @endphp
-                @if ($until && $until->lte(now()->addDays(10)))
-                    <div class="flex items-center gap-2 px-4 lg:px-7 py-1.5 text-[12.5px] font-semibold bg-accent-soft text-accent-ink">
-                        {!! icon('clock', 'w-4 h-4') !!} {{ __('Your subscription ends on :date', ['date' => $until->format('Y-m-d')]) }}
-                    </div>
-                @endif
-            @endif
-        </header>
-
-        <main class="flex-1 px-4 lg:px-7 pt-4 pb-28 lg:pb-10 max-w-[1280px] w-full">
-            @if (session('ok'))
-                <div x-data="{ show: true }" x-init="setTimeout(() => show = false, 4000)" x-show="show" x-transition
-                     class="mb-4 flex items-center gap-2 px-4 py-3 rounded-[14px] bg-credit-soft text-credit-ink font-semibold text-[14px]">
-                    {!! icon('check') !!} {{ session('ok') }}
+        <div class="hidden items-center gap-2 px-4 py-1.5 text-[12.5px] font-semibold bg-debit-soft text-debit-ink [html[data-offline]_&]:flex">
+            {!! icon('offline', 'w-4 h-4') !!} {{ __('No internet. You can look at this page; saving needs a connection.') }}
+        </div>
+        @if ($subscription && $subscription->isUsable())
+            @php $until = $subscription->status === 'trial' ? $subscription->trial_ends_at : $subscription->ends_at; @endphp
+            @if ($until && $until->lte(now()->addDays(10)))
+                <div class="flex items-center gap-2 px-4 lg:px-6 py-1.5 text-[12.5px] font-semibold bg-accent-soft text-accent-ink">
+                    {!! icon('clock', 'w-4 h-4') !!} {{ __('Your subscription ends on :date', ['date' => $until->format('Y-m-d')]) }}
                 </div>
             @endif
-            {{ $slot }}
-        </main>
-    </div>
+        @endif
+    </header>
+
+    {{-- Daily work, one row of buttons (every page on a computer, the home page on a phone) --}}
+    @if ($quick)
+        <nav class="{{ $showQuick ? 'hidden' : 'hidden lg:flex' }} gap-1.5 overflow-x-auto px-3 lg:px-6 py-2.5 bg-white border-b border-line print:hidden" aria-label="{{ __('Daily work') }}">
+            @foreach ($quick as $q)
+                <a href="{{ $q['url'] }}" wire:navigate class="shrink-0 flex items-center gap-2 h-10 ps-1.5 pe-3.5 rounded-[11px] border border-line bg-white hover:border-brand/40 hover:bg-page text-[13px] font-bold whitespace-nowrap">
+                    <x-tone-icon :icon="$q['icon']" :tone="$q['tone']" size="w-7 h-7" class="rounded-lg!" />{{ $q['label'] }}
+                </a>
+            @endforeach
+        </nav>
+    @endif
+
+    <main class="flex-1 px-3 lg:px-6 pt-4 lg:pt-5 pb-28 lg:pb-8 w-full max-w-[1320px] mx-auto">
+        {{-- Page header (computers): icon, title, path, buttons --}}
+        <div class="hidden lg:flex items-center justify-between gap-4 card px-5 py-3.5 mb-5 print:hidden">
+            <div class="flex items-center gap-3.5 min-w-0">
+                <span class="w-11 h-11 rounded-[12px] bg-brand-soft text-brand flex items-center justify-center shrink-0">{!! icon(Nav::icon(), 'w-5 h-5') !!}</span>
+                <div class="min-w-0">
+                    <h1 class="font-extrabold text-[19px] leading-tight truncate">{{ $pageTitle }}</h1>
+                    <nav class="flex items-center gap-1.5 text-[12.5px] text-muted mt-0.5" aria-label="{{ __('Path') }}">
+                        @foreach (Nav::crumbs($pageTitle) as [$label, $url])
+                            @if ($url)<a href="{{ $url }}" wire:navigate class="text-brand hover:underline">{{ $label }}</a>@else<span>{{ $label }}</span>@endif
+                            @unless ($loop->last)<span class="opacity-50">/</span>@endunless
+                        @endforeach
+                        @isset($subtitle)<span class="opacity-50">·</span><span class="truncate">{{ $subtitle }}</span>@endisset
+                    </nav>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">{{ $actions ?? '' }}</div>
+        </div>
+        @isset($subtitle)<p class="lg:hidden -mt-1 mb-3 text-[12.5px] text-muted">{{ $subtitle }}</p>@endisset
+
+        @if (session('ok'))
+            <div x-data="{ show: true }" x-init="setTimeout(() => show = false, 4000)" x-show="show" x-transition
+                 class="mb-4 flex items-center gap-2 px-4 py-3 rounded-[12px] bg-credit-soft text-credit-ink font-semibold text-[14px]">
+                {!! icon('check') !!} {{ session('ok') }}
+            </div>
+        @endif
+        {{ $slot }}
+    </main>
+
+    <footer class="hidden lg:flex justify-between px-6 py-3.5 border-t border-line bg-white text-[12.5px] text-muted print:hidden">
+        <span>© {{ date('Y') }} {{ $company }}</span>
+        <span>{{ __('Fida ERP') }} · <a href="https://fida.af" target="_blank" rel="noopener" class="hover:text-brand">{{ __('Fida Technologies') }}</a></span>
+    </footer>
 </div>
 
 {{-- Toasts from Livewire actions --}}
 <div x-data="{ msg: '' }" x-on:toast.window="msg = $event.detail.message; clearTimeout(window.__t); window.__t = setTimeout(() => msg = '', 3500)"
      class="fixed z-[60] inset-x-0 bottom-[84px] lg:bottom-6 flex justify-center pointer-events-none px-4">
-    <div x-cloak x-show="msg" x-transition class="pointer-events-auto px-4 py-3 rounded-[14px] bg-ink text-white text-[14px] font-semibold shadow-lg flex items-center gap-2">
+    <div x-cloak x-show="msg" x-transition class="pointer-events-auto px-4 py-3 rounded-[12px] bg-ink text-white text-[14px] font-semibold shadow-lg flex items-center gap-2">
         {!! icon('check', 'w-5 h-5 text-accent') !!}<span x-text="msg"></span>
     </div>
 </div>
 
 {{-- Phone tab bar --}}
 <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-line pb-[env(safe-area-inset-bottom)] print:hidden">
-    <div class="grid grid-cols-5 items-end h-[64px] px-1">
-        <a href="{{ route('dashboard') }}" wire:navigate class="tab-link pb-2" @if (request()->routeIs('dashboard')) aria-current="page" @endif>{!! icon('home', 'w-6 h-6') !!}{{ __('Home') }}</a>
-        <a href="{{ route('accounts.index') }}" wire:navigate class="tab-link pb-2" @if (request()->routeIs('accounts.*')) aria-current="page" @endif>{!! icon('users', 'w-6 h-6') !!}{{ __('Accounts') }}</a>
+    <div class="grid grid-cols-5 items-end h-[62px] px-1">
+        <a href="{{ route('dashboard') }}" wire:navigate class="tab-link pb-2" @if (request()->routeIs('dashboard')) aria-current="page" @endif>{!! icon('home', 'w-[22px] h-[22px]') !!}{{ __('Home') }}</a>
+        <a href="{{ route('accounts.index') }}" wire:navigate class="tab-link pb-2" @if (request()->routeIs('accounts.*')) aria-current="page" @endif>{!! icon('users', 'w-[22px] h-[22px]') !!}{{ __('Accounts') }}</a>
         <div class="flex justify-center">
             @can('transactions.create')
-                <a href="{{ route('entries.create') }}" wire:navigate class="-mt-5 w-[58px] h-[58px] rounded-[20px] bg-brand text-white flex items-center justify-center shadow-[0_6px_16px_rgba(14,74,92,.35)] ring-4 ring-page" aria-label="{{ __('New entry') }}">{!! icon('plus', 'w-7 h-7') !!}</a>
+                <a href="{{ route('entries.create') }}" wire:navigate class="-mt-5 w-14 h-14 rounded-[18px] bg-brand text-white flex items-center justify-center shadow-[0_6px_16px_rgba(14,74,92,.35)] ring-4 ring-page" aria-label="{{ __('New entry') }}">{!! icon('plus', 'w-7 h-7') !!}</a>
             @endcan
         </div>
-        <a href="{{ route('hawalas.index') }}" wire:navigate class="tab-link pb-2 relative" @if (request()->routeIs('hawalas.*')) aria-current="page" @endif>
-            {!! icon('send', 'w-6 h-6') !!}{{ __('Hawala') }}
-            @if ($pendingIn)<span class="absolute top-1 start-1/2 ms-2 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-ink text-[10.5px] font-extrabold flex items-center justify-center num">{{ $pendingIn }}</span>@endif
+        @can('reports.view')
+            <a href="{{ route('reports') }}" wire:navigate class="tab-link pb-2" @if (request()->routeIs('reports', 'reports.*')) aria-current="page" @endif>{!! icon('chart', 'w-[22px] h-[22px]') !!}{{ __('Reports') }}</a>
+        @else
+            <a href="{{ route('journal') }}" wire:navigate class="tab-link pb-2" @if (request()->routeIs('journal')) aria-current="page" @endif>{!! icon('journal', 'w-[22px] h-[22px]') !!}{{ __('Journal') }}</a>
+        @endcan
+        <a href="{{ route('more') }}" wire:navigate class="tab-link pb-2 relative" @if (request()->routeIs('more', 'administration', 'settings.*', 'journal', 'exchanges.*', 'hawalas.*', 'expenses.*', 'profile', 'notifications')) aria-current="page" @endif>
+            {!! icon('more', 'w-[22px] h-[22px]') !!}{{ __('More') }}
+            @if ($pendingIn)<span class="absolute top-1 start-1/2 ms-2 w-2.5 h-2.5 rounded-full bg-accent ring-2 ring-white"></span>@endif
         </a>
-        <a href="{{ route('more') }}" wire:navigate class="tab-link pb-2" @if (request()->routeIs('more', 'reports.*', 'settings.*', 'journal', 'exchanges.*', 'expenses.*', 'profile', 'notifications')) aria-current="page" @endif>{!! icon('more', 'w-6 h-6') !!}{{ __('More') }}</a>
     </div>
 </nav>
 </body>

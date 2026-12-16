@@ -10,6 +10,6 @@ class More extends Component
 {
     public function render()
     {
-        return view('livewire.tenant.more', ['sections' => Nav::sections()])->title(__('More'));
+        return view('livewire.tenant.more', ['items' => array_values(array_filter(Nav::main(), [Nav::class, 'allowed']))])->title(__('More'));
     }
 }

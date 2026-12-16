@@ -41,6 +41,6 @@ class Balances extends Component
         return view('livewire.tenant.reports.balances', [
             'currencies' => $currencies, 'rows' => $rows, 'totals' => $totals,
             'cur' => $currencies->firstWhere('id', $this->currency), 'grades' => Lookups::grades(),
-        ])->title(__('Debtors & creditors'));
+        ])->title(__('Debtors & creditors'))->layoutData(['back' => route('reports')]);
     }
 }

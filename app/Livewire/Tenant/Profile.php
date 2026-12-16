@@ -58,6 +58,6 @@ class Profile extends Component
 
     public function render()
     {
-        return view('livewire.tenant.profile')->title(__('Profile'))->layoutData(['back' => route('more')]);
+        return view('livewire.tenant.profile')->title(__('Profile'))->layoutData(['back' => route('administration')]);
     }
 }
