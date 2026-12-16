@@ -87,11 +87,17 @@
     .icon-soft { @apply w-10 h-10 rounded-[12px] bg-brand-soft text-brand inline-flex items-center justify-center shrink-0; }
     .icon-soft .fa { width: 16px; height: 16px; }
     .fa { width: 1em; height: 1em; display: inline-block; flex-shrink: 0; }
-    .hub-row { @apply flex items-center gap-3.5 px-4 lg:px-5 py-3.5 border-b border-divider hover:bg-[#F8FAFB] focus-visible:bg-brand-soft; }
-    .hub-row[hidden] { display: none; }
-    @media (min-width: 768px) {
-        .hub-grid > .hub-row:nth-child(odd) { @apply border-e border-divider; }
-    }
+    /* Reports and Administration buttons: one tile per page, in the colour of its subject */
+    .hub-tile { @apply relative flex flex-col bg-white border border-line rounded-[14px] p-3.5 lg:p-[18px] overflow-hidden transition duration-150 shadow-[0_1px_2px_rgba(20,36,43,.05)]; }
+    .hub-tile[hidden] { display: none; }
+    .hub-tile::before { content: ''; @apply absolute inset-x-0 top-0 h-[3px] opacity-0 transition-opacity; background: var(--t); }
+    .hub-tile:hover, .hub-tile:focus-visible { border-color: color-mix(in srgb, var(--t) 45%, white); box-shadow: 0 14px 28px -16px color-mix(in srgb, var(--t) 70%, transparent); transform: translateY(-2px); }
+    .hub-tile:hover::before, .hub-tile:focus-visible::before { @apply opacity-100; }
+    .hub-tile:active { transform: translateY(0) scale(.985); }
+    .hub-tile-icon { @apply w-11 h-11 lg:w-12 lg:h-12 rounded-[13px] flex items-center justify-center text-white shrink-0; background: linear-gradient(145deg, color-mix(in srgb, var(--t) 82%, white), var(--t)); box-shadow: 0 6px 14px -6px var(--t); }
+    .hub-tile-foot { @apply mt-auto pt-3 flex items-center justify-between text-[12.5px] font-bold; color: var(--t); }
+    .hub-tile-arrow { @apply w-7 h-7 rounded-full flex items-center justify-center transition-colors; background: color-mix(in srgb, var(--t) 10%, white); }
+    .hub-tile:hover .hub-tile-arrow, .hub-tile:focus-visible .hub-tile-arrow { background: var(--t); @apply text-white; }
     .btn-brand { @apply btn bg-brand text-white hover:bg-[#0B3D4C] shadow-[0_4px_12px_-4px_rgba(14,74,92,.6)]; }
     .btn-credit { @apply btn bg-credit text-white hover:bg-[#126A33] shadow-[0_4px_12px_-4px_rgba(21,128,61,.55)]; }
     .btn-debit { @apply btn bg-debit text-white hover:bg-[#A9380A] shadow-[0_4px_12px_-4px_rgba(194,65,12,.55)]; }
