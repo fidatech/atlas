@@ -12,11 +12,11 @@
             <span class="absolute inset-y-0 start-3 flex items-center text-muted pointer-events-none">{!! icon('search', 'w-[18px] h-[18px]') !!}</span>
         </div>
         <div class="flex gap-2">
-            <select wire:model.live="type" class="select h-12 flex-1 sm:w-40">
+            <select wire:model.live="type" class="select flex-1 sm:w-40">
                 <option value="">{{ __('All types') }}</option>
                 @foreach ($types as $t)<option value="{{ $t }}">{{ __('account.'.$t) }}</option>@endforeach
             </select>
-            <select wire:model.live="grade" class="select h-12 flex-1 sm:w-36">
+            <select wire:model.live="grade" class="select flex-1 sm:w-36">
                 <option value="">{{ __('All grades') }}</option>
                 @foreach ($grades as $g)<option value="{{ $g->id }}">{{ $g->code }} · {{ $g->{'name_'.app()->getLocale()} ?: $g->name_en }}</option>@endforeach
             </select>

@@ -44,6 +44,14 @@ if (! function_exists('icon')) {
     }
 }
 
+if (! function_exists('fa')) {
+    /** A solid icon from public/fa.svg (the set of the Fida Sarafi template), used in the menu and form headings. */
+    function fa(string $name, string $class = ''): string
+    {
+        return '<svg class="fa '.e($class).'" fill="currentColor" aria-hidden="true"><use href="/fa.svg?v=1#'.e($name).'"/></svg>';
+    }
+}
+
 if (! function_exists('parse_amount')) {
     /** "12,500.50", "۱۲٬۵۰۰" or " 12500 " → "12500.50"; anything else → "" (so validation fails clearly). */
     function parse_amount(string|int|float|null $value): string

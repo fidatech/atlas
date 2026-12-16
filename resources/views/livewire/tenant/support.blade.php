@@ -32,7 +32,7 @@
             @endforeach
             <form wire:submit="send" class="card p-3 flex gap-2 items-end">
                 <textarea wire:model="reply" rows="2" class="input h-auto py-2 flex-1" placeholder="{{ __('Write…') }}"></textarea>
-                <button class="btn-brand h-11">{!! icon('send', 'w-4 h-4') !!}</button>
+                <button class="btn-brand">{!! icon('send', 'w-4 h-4') !!}</button>
             </form>
         @else
             <div class="card p-10 text-center text-muted">{{ __('Questions, problems or ideas: write to Fida support. The answer comes here.') }}</div>

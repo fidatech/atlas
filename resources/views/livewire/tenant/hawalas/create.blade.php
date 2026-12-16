@@ -1,66 +1,52 @@
-<form wire:submit="save" class="grid lg:grid-cols-2 gap-4 items-start max-w-[1100px]">
-    <div class="space-y-3.5">
-        <div class="seg">
-            <button type="button" wire:click="$set('direction', 'out')" class="seg-item" aria-pressed="{{ $direction === 'out' ? 'true' : 'false' }}">↑ {{ __('Send (outgoing)') }}</button>
-            <button type="button" wire:click="$set('direction', 'in')" class="seg-item" aria-pressed="{{ $direction === 'in' ? 'true' : 'false' }}">↓ {{ __('Receive (incoming)') }}</button>
-        </div>
-        <div class="card p-4 space-y-4">
-            <div wire:key="p-{{ $partnerId ?? 'none' }}">
-                <x-account-picker wire:model.live="partnerId" :selected="$partner" types="saraf,bank,customer" :label="$direction === 'out' ? __('Partner saraf who pays it') : __('Partner saraf who sent it')" />
-                @error('partnerId')<p class="error">{{ $message }}</p>@enderror
+@php $sub = $direction === 'out' ? __('The customer pays here; your partner saraf pays the receiver there.') : __('It waits in "To pay" until you pay the receiver. Nothing changes in the balances before that.'); @endphp
+<div class="max-w-[980px]">
+    <x-form-card :title="__('New hawala')" icon="paper-plane" :save-label="__('Save hawala')" :cancel="route('hawalas.index')"
+                 :subtitle="$sub">
+        <x-slot:tools>
+            <div class="seg">
+                <button type="button" wire:click="$set('direction', 'out')" class="seg-item" aria-pressed="{{ $direction === 'out' ? 'true' : 'false' }}">{{ __('Send (outgoing)') }}</button>
+                <button type="button" wire:click="$set('direction', 'in')" class="seg-item" aria-pressed="{{ $direction === 'in' ? 'true' : 'false' }}">{{ __('Receive (incoming)') }}</button>
             </div>
-            <x-currency-picker :currencies="$currencies" :selected="$currencyId" />
-            <div class="grid grid-cols-[1fr_130px] gap-2">
-                <div>
-                    <label class="field-label">{{ __('Amount') }}</label>
-                    <input x-data x-amount wire:model.live.debounce.450ms="amount" class="input h-14 text-[22px] font-extrabold num text-center" placeholder="0">
-                    @error('amount')<p class="error">{{ $message }}</p>@enderror
-                </div>
-                <div>
-                    <label class="field-label">{{ __('Commission') }}</label>
-                    <input x-data x-amount wire:model.live.debounce.450ms="commission" class="input h-14 text-[17px] font-bold num text-center" placeholder="0">
-                </div>
-            </div>
-            @if ($direction === 'out')
-                <div>
-                    <span class="field-label">{{ __('Paid by the customer') }}</span>
-                    <div class="seg">
-                        <button type="button" wire:click="$set('funding', 'cash')" class="seg-item" aria-pressed="{{ $funding === 'cash' ? 'true' : 'false' }}">{{ __('In cash') }}</button>
-                        <button type="button" wire:click="$set('funding', 'account')" class="seg-item" aria-pressed="{{ $funding === 'account' ? 'true' : 'false' }}">{{ __('From account') }}</button>
-                    </div>
-                </div>
-                @if ($funding === 'account')
-                    <div wire:key="c-{{ $customerId ?? 'none' }}">
-                        <x-account-picker wire:model.live="customerId" :selected="$customer" :label="__('Customer account')" />
-                        @error('customerId')<p class="error">{{ $message }}</p>@enderror
-                    </div>
-                @endif
-                <div class="rounded-[14px] bg-chip px-4 py-3 flex justify-between text-[14px]">
-                    <span class="text-muted font-semibold">{{ __('Customer pays in total') }}</span>
-                    <span class="num font-extrabold">{{ money($total) }} {{ $cur?->code }}</span>
-                </div>
-            @else
-                <p class="text-[12.5px] text-muted">{{ __('It waits in "To pay" until you pay the receiver. Nothing changes in the balances before that.') }}</p>
-            @endif
-        </div>
-    </div>
+        </x-slot:tools>
 
-    <div class="space-y-3.5">
-        <div class="card p-4 space-y-3">
-            <div class="grid grid-cols-2 gap-2">
-                <div><label class="field-label">{{ __('Hawala number') }}</label><input wire:model="number" class="input num" dir="ltr"></div>
-                <div><label class="field-label">{{ __('Destination') }}</label><input wire:model="destination" class="input"></div>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div><label class="field-label">{{ __('Sender') }}</label><input wire:model="sender_name" class="input"></div>
-                <div><label class="field-label">{{ __('Sender phone') }}</label><input wire:model="sender_phone" type="tel" class="input" dir="ltr"></div>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div><label class="field-label">{{ __('Receiver') }}</label><input wire:model="receiver_name" class="input">@error('receiver_name')<p class="error">{{ $message }}</p>@enderror</div>
-                <div><label class="field-label">{{ __('Receiver phone') }}</label><input wire:model="receiver_phone" type="tel" class="input" dir="ltr"></div>
-            </div>
-            <div><label class="field-label">{{ __('Notes') }}</label><input wire:model="notes" class="input"></div>
+        <div class="form-legend"><span class="icon-soft">{!! fa('money-bill-transfer') !!}</span><div><h2>{{ __('Money') }}</h2><p>{{ __('Who pays it at the other end, how much, and your commission.') }}</p></div></div>
+        <div wire:key="p-{{ $partnerId ?? 'none' }}" class="sm:col-span-2">
+            <x-account-picker wire:model.live="partnerId" :selected="$partner" types="saraf,bank,customer" :label="$direction === 'out' ? __('Partner saraf who pays it') : __('Partner saraf who sent it')" />
+            @error('partnerId')<p class="error" role="alert">{{ $message }}</p>@enderror
         </div>
-        <button class="btn-brand w-full h-14 text-[16px]" wire:loading.attr="disabled" wire:target="save">{!! icon('check') !!} {{ __('Save hawala') }}</button>
-    </div>
-</form>
+        <div class="sm:col-span-2"><x-currency-picker :currencies="$currencies" :selected="$currencyId" /></div>
+        <x-field :label="__('Amount')" for="hamount" error="amount" required>
+            <input id="hamount" x-data x-amount wire:model.live.debounce.450ms="amount" class="input amount-input num" placeholder="0">
+        </x-field>
+        <x-field :label="__('Commission')" for="hcomm">
+            <input id="hcomm" x-data x-amount wire:model.live.debounce.450ms="commission" class="input amount-input num" placeholder="0">
+        </x-field>
+        @if ($direction === 'out')
+            <x-field :label="__('Paid by the customer')">
+                <div class="seg">
+                    <button type="button" wire:click="$set('funding', 'cash')" class="seg-item" aria-pressed="{{ $funding === 'cash' ? 'true' : 'false' }}">{{ __('In cash') }}</button>
+                    <button type="button" wire:click="$set('funding', 'account')" class="seg-item" aria-pressed="{{ $funding === 'account' ? 'true' : 'false' }}">{{ __('From account') }}</button>
+                </div>
+            </x-field>
+            <div class="rounded-[10px] bg-[#F3F6F7] border border-line px-4 flex items-center justify-between text-[13.5px] min-h-[40px] self-end">
+                <span class="text-muted font-semibold">{{ __('Customer pays in total') }}</span>
+                <span class="num font-extrabold">{{ money($total) }} {{ $cur?->code }}</span>
+            </div>
+            @if ($funding === 'account')
+                <div wire:key="c-{{ $customerId ?? 'none' }}" class="sm:col-span-2">
+                    <x-account-picker wire:model.live="customerId" :selected="$customer" :label="__('Customer account')" />
+                    @error('customerId')<p class="error" role="alert">{{ $message }}</p>@enderror
+                </div>
+            @endif
+        @endif
+
+        <div class="form-legend border-t border-divider pt-4 mt-1"><span class="icon-soft">{!! fa('id-card') !!}</span><div><h2>{{ __('Sender and receiver') }}</h2><p>{{ __('Shown on the slip and in the WhatsApp message.') }}</p></div></div>
+        <x-field :label="__('Hawala number')" for="hnum"><input id="hnum" wire:model="number" class="input num" dir="ltr"></x-field>
+        <x-field :label="__('Destination')" for="hdest"><input id="hdest" wire:model="destination" class="input"></x-field>
+        <x-field :label="__('Sender')" for="hsn"><input id="hsn" wire:model="sender_name" class="input"></x-field>
+        <x-field :label="__('Sender phone')" for="hsp"><input id="hsp" wire:model="sender_phone" type="tel" class="input num" dir="ltr"></x-field>
+        <x-field :label="__('Receiver')" for="hrn" error="receiver_name"><input id="hrn" wire:model="receiver_name" class="input"></x-field>
+        <x-field :label="__('Receiver phone')" for="hrp"><input id="hrp" wire:model="receiver_phone" type="tel" class="input num" dir="ltr"></x-field>
+        <x-field :label="__('Notes')" for="hnotes" wide><input id="hnotes" wire:model="notes" class="input"></x-field>
+    </x-form-card>
+</div>

@@ -30,7 +30,7 @@
                 <x-currency-picker :currencies="$currencies" :selected="$currencyId" />
                 <div>
                     <label class="field-label">{{ __('Amount') }}</label>
-                    <input x-data x-amount wire:model="amount" class="input h-12 text-[18px] font-extrabold num text-center" placeholder="0">
+                    <input x-data x-amount wire:model="amount" class="input text-[18px] font-extrabold num text-center" placeholder="0">
                     @error('amount')<p class="error">{{ $message }}</p>@enderror
                 </div>
                 <div>

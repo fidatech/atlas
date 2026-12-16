@@ -23,6 +23,94 @@ class Nav
         ];
     }
 
+    /**
+     * The sidebar, in the shape of the Fida Sarafi template: headings, single links and groups that open.
+     * Only what the user may open is returned; a group with one child left becomes that child.
+     *
+     * @return list<array> ['heading' => text] | ['label','icon','url','current','badge'?] | ['label','icon','open','children' => [['label','url','current']]]
+     */
+    public static function tree(int $pendingIn = 0): array
+    {
+        $u = auth()->user();
+        $can = fn (?string $p) => $p === null || ($p === 'administration' ? self::canAdminister() : $u->can($p));
+        $is = fn (string ...$patterns) => request()->routeIs(...$patterns);
+        $q = fn (string $key) => (string) request()->query($key, '');
+        $link = fn (string $label, string $url, bool $current, ?string $perm = null) => $can($perm) ? ['label' => $label, 'url' => $url, 'current' => $current] : null;
+
+        $raw = [
+            ['label' => __('Dashboard'), 'icon' => 'gauge-high', 'url' => route('dashboard'), 'current' => $is('dashboard')],
+
+            ['heading' => __('Daily work')],
+            ['label' => __('Accounts'), 'icon' => 'address-book', 'children' => [
+                $link(__('All accounts'), route('accounts.index'), $is('accounts.index', 'accounts.show', 'accounts.edit') && $q('type') === '', 'accounts.view'),
+                $link(__('Customers'), route('accounts.index', ['type' => 'customer']), $is('accounts.index') && $q('type') === 'customer', 'accounts.view'),
+                $link(__('Sarafs'), route('accounts.index', ['type' => 'saraf']), $is('accounts.index') && $q('type') === 'saraf', 'accounts.view'),
+                $link(__('Banks'), route('accounts.index', ['type' => 'bank']), $is('accounts.index') && $q('type') === 'bank', 'accounts.view'),
+                $link(__('New account'), route('accounts.create'), $is('accounts.create'), 'accounts.create'),
+            ]],
+            ['label' => __('Transactions'), 'icon' => 'right-left', 'children' => [
+                $link(__('Journal'), route('journal'), $is('journal'), 'accounts.view'),
+                $link(__('Credit'), route('entries.create', ['side' => 'credit']), $is('entries.create') && $q('mode') !== 'transfer' && $q('side') !== 'debit', 'transactions.create'),
+                $link(__('Debit'), route('entries.create', ['side' => 'debit']), $is('entries.create') && $q('side') === 'debit', 'transactions.create'),
+                $link(__('Transfer'), route('entries.create', ['mode' => 'transfer']), $is('entries.create') && $q('mode') === 'transfer', 'transactions.create'),
+            ]],
+            ['label' => __('Exchange'), 'icon' => 'arrow-right-arrow-left', 'children' => [
+                $link(__('Exchanges'), route('exchanges.index'), $is('exchanges.index'), 'exchanges.view'),
+                $link(__('New exchange'), route('exchanges.create'), $is('exchanges.create'), 'exchanges.create'),
+            ]],
+            ['label' => __('Hawala'), 'icon' => 'paper-plane', 'badge' => $pendingIn, 'children' => [
+                $link(__('To pay'), route('hawalas.index', ['tab' => 'in']), $is('hawalas.index') && in_array($q('tab'), ['', 'in'], true), 'hawalas.view'),
+                $link(__('Sent'), route('hawalas.index', ['tab' => 'out']), $is('hawalas.index') && $q('tab') === 'out', 'hawalas.view'),
+                $link(__('All hawalas'), route('hawalas.index', ['tab' => 'all']), $is('hawalas.index') && $q('tab') === 'all', 'hawalas.view'),
+                $link(__('New hawala'), route('hawalas.create'), $is('hawalas.create'), 'hawalas.create'),
+            ]],
+            $u->can('expenses.view') || $u->can('expenses.create') ? ['label' => __('Expenses'), 'icon' => 'receipt', 'url' => route('expenses.index'), 'current' => $is('expenses.*')] : null,
+
+            ['heading' => __('Reports')],
+            ['label' => __('Reports'), 'icon' => 'chart-column', 'children' => [
+                $link(__('All reports'), route('reports'), $is('reports'), 'reports.view'),
+                $link(__('Cash'), route('reports.cash'), $is('reports.cash'), 'reports.view'),
+                $link(__('Debtors'), route('reports.debtors'), $is('reports.debtors'), 'reports.view'),
+                $link(__('Creditors'), route('reports.creditors'), $is('reports.creditors'), 'reports.view'),
+                $link(__('Profit & loss'), route('reports.profit'), $is('reports.profit'), 'reports.profit'),
+            ]],
+
+            ['heading' => __('Management')],
+            ['label' => __('Administration'), 'icon' => 'gear', 'children' => [
+                $link(__('Overview'), route('administration'), $is('administration'), 'administration'),
+                $link(__('Company'), route('settings.company'), $is('settings.company'), 'settings.manage'),
+                $link(__('Currencies & rates'), route('settings.currencies'), $is('settings.currencies'), 'rates.manage'),
+                $link(__('Account grades'), route('settings.grades'), $is('settings.grades'), 'grades.manage'),
+                $link(__('Users'), route('settings.users'), $is('settings.users'), 'users.manage'),
+                $link(__('Roles & permissions'), route('settings.roles'), $is('settings.roles'), 'roles.manage'),
+                $link(__('Activity log'), route('settings.activity'), $is('settings.activity'), 'users.manage'),
+            ]],
+            ['label' => __('Support'), 'icon' => 'headset', 'url' => route('support'), 'current' => $is('support')],
+        ];
+
+        $out = [];
+        foreach ($raw as $item) {
+            if ($item === null) {
+                continue;
+            }
+            if (isset($item['children'])) {
+                $item['children'] = array_values(array_filter($item['children']));
+                if (! $item['children']) {
+                    continue;
+                }
+                if (count($item['children']) === 1) {
+                    $item = ['label' => $item['label'], 'icon' => $item['icon'], 'url' => $item['children'][0]['url'], 'current' => $item['children'][0]['current'], 'badge' => $item['badge'] ?? 0];
+                } else {
+                    $item['open'] = (bool) array_filter(array_column($item['children'], 'current'));
+                }
+            }
+            $out[] = $item;
+        }
+
+        // a heading with nothing under it is dropped
+        return array_values(array_filter($out, fn ($item, $i) => ! isset($item['heading']) || (isset($out[$i + 1]) && ! isset($out[$i + 1]['heading'])), ARRAY_FILTER_USE_BOTH));
+    }
+
     /** Daily-work buttons under the top bar. @return list<array{url:string,icon:string,tone:string,label:string,can:string}> */
     public static function quick(): array
     {

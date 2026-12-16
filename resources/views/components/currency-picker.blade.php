@@ -9,7 +9,7 @@
             @endforeach
         </div>
         @if ($currencies->count() > 4)
-            <select wire:model.live="{{ $model }}" class="select w-[92px] h-12 text-[13px] num {{ $currencies->skip(4)->pluck('id')->contains($selected) ? 'ring-2 ring-brand' : '' }}">
+            <select wire:model.live="{{ $model }}" class="select w-[92px] text-[13px] num {{ $currencies->skip(4)->pluck('id')->contains($selected) ? 'ring-2 ring-brand' : '' }}">
                 <option value="" disabled>…</option>
                 @foreach ($currencies as $c)<option value="{{ $c->id }}">{{ $c->code }}</option>@endforeach
             </select>

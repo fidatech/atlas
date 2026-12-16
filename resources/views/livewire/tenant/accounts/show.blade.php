@@ -50,8 +50,8 @@
             <button type="button" @click="dates = !dates" class="btn-ghost btn-sm px-2.5" :class="dates && 'ring-2 ring-brand'" title="{{ __('Dates') }}">{!! icon('filter', 'w-[18px] h-[18px]') !!}<span class="hidden sm:inline">{{ __('Dates') }}</span></button>
         </div>
         <div x-cloak x-show="dates" class="flex gap-2 items-end">
-            <label class="flex-1 sm:flex-none"><span class="field-label">{{ __('From') }}</span><input type="date" wire:model.live="from" class="input h-10 rounded-[12px] text-[13px] num" dir="ltr"></label>
-            <label class="flex-1 sm:flex-none"><span class="field-label">{{ __('To') }}</span><input type="date" wire:model.live="to" class="input h-10 rounded-[12px] text-[13px] num" dir="ltr"></label>
+            <label class="flex-1 sm:flex-none"><span class="field-label">{{ __('From') }}</span><input type="date" wire:model.live="from" class="input h-10 text-[13px] num" dir="ltr"></label>
+            <label class="flex-1 sm:flex-none"><span class="field-label">{{ __('To') }}</span><input type="date" wire:model.live="to" class="input h-10 text-[13px] num" dir="ltr"></label>
             @if ($from || $to)<button type="button" wire:click="clearDates" class="btn-ghost btn-sm h-10">{!! icon('x', 'w-4 h-4') !!}</button>@endif
         </div>
     </section>

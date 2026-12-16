@@ -102,7 +102,7 @@
                 </div>
                 <div class="flex flex-wrap gap-2 items-end">
                     <label class="flex-1 min-w-[200px]"><span class="field-label">{{ __('Type :id to confirm', ['id' => $tenant->id]) }}</span><input wire:model="confirmId" class="input num" dir="ltr" autocomplete="off"></label>
-                    <button type="button" wire:click="start" class="btn-debit h-12" wire:loading.attr="disabled">{{ __('Start import') }}</button>
+                    <button type="button" wire:click="start" class="btn-debit" wire:loading.attr="disabled">{{ __('Start import') }}</button>
                 </div>
                 @error('confirmId')<p class="error">{{ $message }}</p>@enderror
             </section>
