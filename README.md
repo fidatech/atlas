@@ -32,6 +32,19 @@ Run these on the server as well:
 
 ## Deploying to fidaerp.com (cPanel)
 
+Every push to `main` builds a release (`.github/workflows/release.yml`: composer `--no-dev` + CSS/JS) with `atlas.tgz`.
+On the server, in cPanel → Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/fidatech/atlas/main/deploy/cpanel-install.sh | bash -s fidaerp.com
+```
+
+It installs or updates `~/atlas` from the latest release; the first run makes the databases, the cPanel API token,
+the `.env`, the control panel login (`~/atlas-admin-login.txt`) and `demo.fidaerp.com`.
+`deploy/cpanel-clean.sh <main domain>` backs up and empties an account before the first install.
+
+Alternatively, over SSH from GitHub:
+
 `.github/workflows/deploy.yml` runs when `.github/deploy-fidaerp` changes on `main`. Its first line:
 
 | Line | What happens |
