@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0E4A5C">
-    <title>{{ $title ?? '' }} · Atlas {{ __('Control panel') }}</title>
+    <title>{{ $title ?? '' }} · {{ __('Fida ERP') }} {{ __('Control panel') }}</title>
     <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -14,7 +14,7 @@
     <aside class="lg:w-[232px] shrink-0 bg-side border-e border-side-line px-3.5 py-4 lg:sticky lg:top-0 lg:h-dvh flex lg:flex-col gap-1 items-center lg:items-stretch overflow-x-auto">
         <a href="{{ route('admin.tenants') }}" wire:navigate class="flex items-center gap-2.5 px-2 lg:pb-3.5 shrink-0">
             <img src="/img/icon.svg" class="w-9 h-9 rounded-xl" alt="">
-            <span class="font-extrabold hidden lg:block">Atlas <span class="block text-xs text-[#5E6F74] font-semibold">{{ __('Control panel') }}</span></span>
+            <span class="font-extrabold hidden lg:block">{{ __('Fida ERP') }} <span class="block text-xs text-[#5E6F74] font-semibold">{{ __('Control panel') }}</span></span>
         </a>
         <a href="{{ route('admin.tenants') }}" wire:navigate class="side-link shrink-0" @if (request()->routeIs('admin.tenants', 'admin.clients.*', 'admin.import')) aria-current="page" @endif>{!! icon('building', 'w-[19px] h-[19px]') !!} {{ __('Clients') }}</a>
         <a href="{{ route('admin.plans') }}" wire:navigate class="side-link shrink-0" @if (request()->routeIs('admin.plans')) aria-current="page" @endif>{!! icon('receipt', 'w-[19px] h-[19px]') !!} {{ __('Plans') }}</a>

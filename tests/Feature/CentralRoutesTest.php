@@ -6,11 +6,11 @@ use Tests\TestCase;
 
 class CentralRoutesTest extends TestCase
 {
-    public function test_central_home_goes_to_the_control_panel(): void
+    public function test_central_domain_has_the_website_and_the_control_panel(): void
     {
-        $this->get('http://localhost/')->assertRedirect('/admin');
+        $this->get('http://localhost/')->assertOk();
         $this->get('http://localhost/admin')->assertRedirect();
-        $this->get('http://localhost/admin/login')->assertOk()->assertSee('Atlas');
+        $this->get('http://localhost/admin/login')->assertOk()->assertSee('ERP');
     }
 
     public function test_dari_is_the_default_language_and_can_be_changed(): void
