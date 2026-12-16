@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Tenant\Accounts\Form;
 use App\Models\Account;
 use App\Models\Currency;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Ledger\Posting;
 use Illuminate\Support\Facades\Cache;
+use Livewire\Livewire;
 use Tests\Feature\Concerns\UsesClient;
 use Tests\TestCase;
 
@@ -84,5 +86,20 @@ class TenantPagesTest extends TestCase
         $this->as('owner@test.af');
         $this->get($this->base.'/')->assertRedirect($this->base.'/subscription-expired');
         $this->get($this->base.'/subscription-expired')->assertOk();
+    }
+
+    public function test_an_account_is_saved_with_one_whatsapp_number_and_no_grade(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            Livewire::test(Form::class)
+                ->assertDontSee(__('Grade'))
+                ->set('name', 'Gul Agha')->set('whatsapp', '+93 700 111 222')
+                ->call('save')->assertHasNoErrors();
+            $a = Account::where('name', 'Gul Agha')->first();
+            $this->assertSame('+93 700 111 222', $a->whatsapp);
+            $this->assertSame('+93 700 111 222', $a->phone);
+            $this->assertNull($a->grade_id);
+        });
     }
 }
