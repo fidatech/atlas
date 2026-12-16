@@ -2,38 +2,156 @@
 
 namespace App\Livewire\Tenant;
 
+use App\Livewire\Tenant\Reports\Balances;
+use App\Livewire\Tenant\Reports\Profit;
 use App\Models\Exchange;
 use App\Models\Hawala;
 use App\Models\Transaction;
+use App\Support\Cal;
 use App\Support\Lookups;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
+/**
+ * The home page: where the business stands (cash, owed, owing, profit) and how the chosen period went,
+ * with charts drawn as plain SVG (no chart library to download).
+ */
 class Dashboard extends Component
 {
-    public bool $allCash = false;
+    /** today, 7, 30, month, last, custom */
+    #[Url(except: '7')]
+    public string $period = '7';
+
+    #[Url(except: '')]
+    public string $from = '';
+
+    #[Url(except: '')]
+    public string $to = '';
+
+    /** Currency of the credit/debit chart and the top lists. */
+    #[Url(as: 'c', except: '')]
+    public string $currency = '';
+
+    /** Open the two date boxes, starting from the period on screen. */
+    public function custom(): void
+    {
+        [$from, $to] = $this->range();
+        $this->from = $from->toDateString();
+        $this->to = $to->toDateString();
+        $this->period = 'custom';
+    }
+
+    public function updatedFrom(): void
+    {
+        $this->period = 'custom';
+    }
+
+    public function updatedTo(): void
+    {
+        $this->period = 'custom';
+    }
+
+    /** @return array{0:Carbon,1:Carbon} */
+    private function range(): array
+    {
+        $today = now()->startOfDay();
+
+        return match ($this->period) {
+            'today' => [$today, now()->endOfDay()],
+            '30' => [$today->copy()->subDays(29), now()->endOfDay()],
+            'month' => [now()->startOfMonth(), now()->endOfDay()],
+            'last' => [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()],
+            'custom' => [
+                $this->from !== '' ? Carbon::parse($this->from)->startOfDay() : $today->copy()->subDays(6),
+                $this->to !== '' ? Carbon::parse($this->to)->endOfDay() : now()->endOfDay(),
+            ],
+            default => [$today->copy()->subDays(6), now()->endOfDay()],
+        };
+    }
 
     public function render()
     {
-        $currencies = Lookups::currencies(false)->keyBy('id');
-        $cash = collect(Lookups::cash())
-            ->filter(fn ($v) => bccomp($v, '0', 4) !== 0)
-            ->map(fn ($amount, $id) => ['currency' => $currencies[$id] ?? null, 'amount' => $amount])
-            ->filter(fn ($r) => $r['currency'])
-            ->sortBy(fn ($r) => [$r['currency']->is_base ? 0 : 1, $r['currency']->sort, $r['currency']->id])
-            ->values();
-
-        $today = now()->startOfDay();
         $user = auth()->user();
+        [$from, $to] = $this->range();
+        if ($from->gt($to)) {
+            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+        }
+        if ($from->diffInDays($to) > 92) {
+            $from = $to->copy()->subDays(92)->startOfDay(); // one bar a day stays readable up to about three months
+        }
+        $range = [$from->toDateTimeString(), $to->toDateTimeString()];
+        $all = Lookups::currencies(false)->keyBy('id');
+        $active = Lookups::currencies();
+        $cur = $active->firstWhere('id', (int) $this->currency) ?? $active->firstWhere('code', 'AFN') ?? $active->first();
+        $canReports = $user->can('reports.view');
+        $canProfit = $user->can('reports.profit');
+
+        // cash now
+        $cash = collect(Lookups::cash())->filter(fn ($v) => bccomp($v, '0', 4) !== 0)
+            ->map(fn ($amount, $id) => isset($all[$id]) ? ['currency' => $all[$id], 'amount' => $amount, 'usd' => $all[$id]->toUsd($amount)] : null)
+            ->filter()->sortByDesc(fn ($r) => (float) $r['usd'])->values();
+        $cashUsd = $cash->reduce(fn ($c, $r) => bcadd($c, $r['usd'], 4), '0');
+
+        // owed and owing, in dollars
+        $owe = ['debit' => ['usd' => '0', 'n' => 0], 'credit' => ['usd' => '0', 'n' => 0]];
+        if ($canReports) {
+            foreach (['debit', 'credit'] as $side) {
+                foreach (Balances::totals($side) as $cid => $t) {
+                    $owe[$side]['n'] += $t->n;
+                    $owe[$side]['usd'] = isset($all[$cid]) ? bcadd($owe[$side]['usd'], $all[$cid]->toUsd((string) $t->total), 4) : $owe[$side]['usd'];
+                }
+            }
+        }
+
+        // every day of the period
+        $days = [];
+        for ($d = $from->copy()->startOfDay(); $d->lte($to); $d->addDay()) {
+            $days[$d->toDateString()] = ['date' => $d->copy(), 'cr' => 0.0, 'dr' => 0.0, 'profit' => 0.0, 'n' => 0];
+        }
+        if ($cur) {
+            $flow = DB::table('transaction_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')
+                ->where('l.status', 'posted')->where('a.is_system', false)->whereIn('a.type', ['customer', 'saraf', 'bank'])
+                ->where('l.currency_id', $cur->id)->whereBetween('l.posted_at', $range)
+                ->selectRaw('DATE(l.posted_at) d, SUM(l.credit) cr, SUM(l.debit) dr')->groupBy('d')->get();
+            foreach ($flow as $r) {
+                if (isset($days[$r->d])) {
+                    $days[$r->d]['cr'] = (float) $r->cr;
+                    $days[$r->d]['dr'] = (float) $r->dr;
+                }
+            }
+        }
+        if ($canProfit) {
+            foreach (Exchange::query()->where('status', 'posted')->whereBetween('posted_at', $range)->selectRaw('DATE(posted_at) d, SUM(profit_usd) p')->groupBy('d')->get() as $r) {
+                if (isset($days[$r->d])) {
+                    $days[$r->d]['profit'] = (float) $r->p;
+                }
+            }
+        }
+        $byType = Transaction::query()->where('status', Transaction::POSTED)->whereBetween('posted_at', $range)
+            ->selectRaw('type, COUNT(*) n')->groupBy('type')->orderByDesc('n')->pluck('n', 'type');
+        $txCount = (int) $byType->sum();
+        foreach (Transaction::query()->where('status', Transaction::POSTED)->whereBetween('posted_at', $range)->selectRaw('DATE(posted_at) d, COUNT(*) n')->groupBy('d')->get() as $r) {
+            if (isset($days[$r->d])) {
+                $days[$r->d]['n'] = (int) $r->n;
+            }
+        }
+        $days = array_values($days);
+        $profit = $canProfit ? Profit::compute($range[0], $range[1]) : null;
 
         return view('livewire.tenant.dashboard', [
-            'cash' => $cash,
-            'recent' => Transaction::query()->withSummary()->where('status', Transaction::POSTED)
-                ->where('posted_at', '>=', $today->copy()->subDays(1))
-                ->orderByDesc('posted_at')->orderByDesc('id')->limit(8)->get(),
-            'todayCount' => Transaction::query()->where('status', Transaction::POSTED)->where('posted_at', '>=', $today)->count(),
-            'todayProfit' => $user->can('reports.profit') ? (string) Exchange::query()->where('status', 'posted')->where('posted_at', '>=', $today)->sum('profit_usd') : null,
+            'start' => $from, 'end' => $to, 'cur' => $cur, 'currencies' => $active,
+            'cash' => $cash, 'cashUsd' => $cashUsd, 'owe' => $owe, 'days' => $days,
+            'totalCr' => array_sum(array_column($days, 'cr')), 'totalDr' => array_sum(array_column($days, 'dr')),
+            'byType' => $byType, 'txCount' => $txCount, 'profit' => $profit,
+            'canReports' => $canReports, 'canProfit' => $canProfit,
+            'topDebtors' => $canReports && $cur ? Balances::rows('debit', $cur->id, '', '', 5) : collect(),
+            'topCreditors' => $canReports && $cur ? Balances::rows('credit', $cur->id, '', '', 5) : collect(),
+            'recent' => Transaction::query()->withSummary()->where('status', Transaction::POSTED)->orderByDesc('posted_at')->orderByDesc('id')->limit(7)->get(),
             'pendingIn' => Hawala::query()->where('direction', 'in')->where('status', 'pending')->count(),
             'pendingOut' => Hawala::query()->where('direction', 'out')->where('status', 'pending')->count(),
-        ])->title(__('Home'));
+            'periodLabel' => $from->isSameDay($to) ? Cal::format($from) : Cal::format($from).' → '.Cal::format($to),
+        ])->title(__('Dashboard'));
     }
 }
