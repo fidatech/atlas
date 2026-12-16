@@ -10,7 +10,6 @@ use App\Support\Lookups;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -53,27 +52,11 @@ class Expenses extends Component
 
     public function mount(): void
     {
-        if (request()->boolean('new') && auth()->user()->can('expenses.create')) {
-            $this->open();
-        }
-    }
-
-    #[On('open-expense')]
-    public function open(): void
-    {
-        abort_unless(auth()->user()->can('expenses.create'), 403);
-        $this->resetErrorBag();
-        $this->reset('amount', 'description');
-        $this->expenseAccountId ??= Account::system(Account::GENERAL_EXPENSE)->id;
-        $this->currencyId ??= Lookups::currencies()->first()?->id;
+        // the dialog is always on the page (it opens in the browser), so its defaults are set once here
+        $this->expenseAccountId = Account::system(Account::GENERAL_EXPENSE)->id;
+        $this->currencyId = Lookups::currencies()->first()?->id;
         $this->date = now()->toDateString();
-        $this->showForm = true;
-    }
-
-    public function close(): void
-    {
-        $this->resetErrorBag();
-        $this->showForm = false;
+        $this->showForm = request()->boolean('new') && auth()->user()->can('expenses.create');
     }
 
     public function custom(): void
@@ -119,6 +102,7 @@ class Expenses extends Component
             return;
         }
         $this->reset('amount', 'description');
+        $this->date = now()->toDateString();
         $this->showForm = $again;
         $this->dispatch('toast', message: __('Saved as #:n.', ['n' => $tx->number]));
     }

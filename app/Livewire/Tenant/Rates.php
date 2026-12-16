@@ -8,7 +8,7 @@ use Livewire\Component;
 
 /**
  * Today's rates, one click away in the top bar. Everyone can read them; users who may manage rates
- * change them here too. Nothing is loaded until the dialog is opened.
+ * change them here too. The rows come with the page (two small queries), so the dialog opens at once in the browser.
  */
 class Rates extends Component
 {
@@ -17,12 +17,10 @@ class Rates extends Component
     /** @var array<int,string> */
     public array $rates = [];
 
-    public function show(): void
+    public function mount(): void
     {
-        $this->resetErrorBag();
         // the boxes start empty: only a rate that is typed is a new price
         $this->rates = Currency::query()->where('is_active', true)->where('is_base', false)->pluck('id')->mapWithKeys(fn ($id) => [$id => ''])->all();
-        $this->open = true;
     }
 
     public function save(): void
@@ -55,6 +53,7 @@ class Rates extends Component
             activity('rates')->performedOn($c)->withProperties(['rate' => $rate])->log('rate changed');
         }
         $this->open = false;
+        $this->mount();
         $this->dispatch('toast', message: $new ? trans_choice(':count rate saved.|:count rates saved.', count($new), ['count' => count($new)]) : __('No rate was changed.'));
         if ($new) {
             $this->redirect(request()->header('Referer') ?: route('dashboard'), navigate: true); // figures on the page use the new rates
@@ -81,24 +80,22 @@ class Rates extends Component
 
     public function render()
     {
-        $rows = collect();
-        if ($this->open) {
-            $currencies = Currency::query()->where('is_active', true)->where('is_base', false)->orderBy('sort')->orderBy('id')->get();
-            // the last two rates of each currency: the one in force and the one before it
-            $history = ExchangeRate::query()->whereIn('currency_id', $currencies->pluck('id'))
-                ->orderByDesc('effective_at')->orderByDesc('id')->limit(400)->get()->groupBy('currency_id');
-            $rows = $currencies->map(function ($c) use ($history) {
-                $h = $history[$c->id] ?? collect();
-                $last = $h->first();
-                $prev = $h->first(fn ($r) => bccomp((string) $r->rate, (string) $c->rate_to_usd, 8) !== 0);
 
-                return ['currency' => $c, 'last' => $last, 'prev' => $prev ? (string) $prev->rate : null,
-                    'today' => (bool) $last?->effective_at->isToday(),
-                    'move' => $prev ? bccomp((string) $c->rate_to_usd, (string) $prev->rate, 8) : 0];
-            });
-        }
+        $currencies = Currency::query()->where('is_active', true)->where('is_base', false)->orderBy('sort')->orderBy('id')->get();
+        // the last two rates of each currency: the one in force and the one before it
+        $history = ExchangeRate::query()->whereIn('currency_id', $currencies->pluck('id'))
+            ->orderByDesc('effective_at')->orderByDesc('id')->limit(400)->get()->groupBy('currency_id');
+        $rows = $currencies->map(function ($c) use ($history) {
+            $h = $history[$c->id] ?? collect();
+            $last = $h->first();
+            $prev = $h->first(fn ($r) => bccomp((string) $r->rate, (string) $c->rate_to_usd, 8) !== 0);
 
-        return view('livewire.tenant.rates', ['rows' => $rows, 'base' => $this->open ? Currency::query()->where('is_base', true)->first() : null,
+            return ['currency' => $c, 'last' => $last, 'prev' => $prev ? (string) $prev->rate : null,
+                'today' => (bool) $last?->effective_at->isToday(),
+                'move' => $prev ? bccomp((string) $c->rate_to_usd, (string) $prev->rate, 8) : 0];
+        });
+
+        return view('livewire.tenant.rates', ['rows' => $rows, 'base' => Currency::query()->where('is_base', true)->first(),
             'canEdit' => auth()->user()->can('rates.manage')]);
     }
 }

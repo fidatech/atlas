@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\Tenant\Accounts\Form;
 use App\Livewire\Tenant\Dashboard;
 use App\Livewire\Tenant\Entries\Create;
+use App\Livewire\Tenant\Entries\Multi;
 use App\Livewire\Tenant\Expenses;
 use App\Livewire\Tenant\Hawalas\Index;
 use App\Livewire\Tenant\Journal;
@@ -158,10 +159,7 @@ class TenantPagesTest extends TestCase
             $before = ExchangeRate::count();
 
             Livewire::test(Rates::class)
-                ->assertDontSee(__('Quick conversion'))
-                ->call('show')
-                ->assertSet('open', true)
-                ->assertSee(__('Quick conversion'))
+                ->assertSee(__('Quick conversion'))->assertSet('rates.'.$afn->id, '')   // the dialog comes with the page and opens in the browser
                 ->set('rates.'.$afn->id, '0')
                 ->call('save')
                 ->assertHasErrors('rates.'.$afn->id)
@@ -174,7 +172,7 @@ class TenantPagesTest extends TestCase
             $this->assertSame($before + 1, ExchangeRate::count());   // only the changed currency gets a history line
 
             $this->actingAs(User::where('email', 'cashier@test.af')->first());
-            Livewire::test(Rates::class)->call('show')->assertSee('71.25')->call('save')->assertForbidden();
+            Livewire::test(Rates::class)->assertSee('71.25')->call('save')->assertForbidden();
         });
     }
 
@@ -188,26 +186,37 @@ class TenantPagesTest extends TestCase
             $b = Account::create(['number' => 3, 'type' => 'customer', 'name' => 'Nasir']);
             app(Posting::class)->entry($a, $usd, '40', 'debit', true, 'an older day', now()->subDay()->setTime(10, 0));
 
-            $page = Livewire::test(Create::class)
+            Livewire::test(Create::class)
                 ->assertViewHas('today', fn ($t) => $t->count() === 2 && $t->every(fn ($x) => $x->posted_at->isToday()))
                 ->assertSee('first')->assertDontSee('an older day')
-                ->call('open', 'debit')->assertSet('modal', 'entry')->assertSet('side', 'debit')
-                ->set('accountId', $a->id)->set('currencyId', $usd->id)->set('amount', '25')
-                ->call('save')->assertHasNoErrors()->assertSet('modal', '')
-                ->assertViewHas('today', fn ($t) => $t->count() === 3);
+                ->assertSee('open-entry', false)->assertSee('id="entry-title"', false)->assertSee('id="multi-title"', false);
+
+            // the dialog is a component of its own: its kind and currency are set in the browser and arrive with the save
+            Livewire::test(\App\Livewire\Tenant\Entries\Form::class)
+                ->assertSet('open', false)
+                ->set('accountId', $a->id)->assertSet('balances.'.$usd->id, '50.0000')
+                ->set('side', 'debit')->set('currencyId', $usd->id)->set('amount', '0')
+                ->call('save')->assertHasErrors('amount')
+                ->set('amount', '25')
+                ->call('save')->assertHasNoErrors()->assertSet('open', false)->assertSet('amount', '')
+                ->assertDispatched('entry-saved')->assertSet('balances.'.$usd->id, '25.0000')
+                ->set('mode', 'transfer')->set('toAccountId', $b->id)->set('amount', '5')
+                ->call('save', true)->assertHasNoErrors()->assertSet('open', true);
+            $this->assertSame('5.0000', (string) Lookups::balances($b->fresh())[$usd->id]);
+            Livewire::test(Create::class)->assertViewHas('today', fn ($t) => $t->count() === 4)
+                ->dispatch('entry-saved', last: ['id' => 1, 'wa' => false, 'number' => 9, 'account' => $a->id, 'name' => 'Kamal', 'currency' => $usd->id])->assertSee(__('Print slip'));
 
             // multiple entries: a bad row saves nothing, then all rows are saved together and empty rows are skipped
             $before = Transaction::count();
-            $page->call('open', 'multi')->assertSet('modal', 'multi')
-                ->set('rows.0.account', $a->id)->set('rows.0.side', 'credit')->set('rows.0.amount', '1,500')->set('rows.0.currency', $afn->id)->set('rows.0.description', 'row one')
-                ->set('rows.1.account', $b->id)->set('rows.1.side', 'debit')->set('rows.1.amount', '0')->set('rows.1.currency', $usd->id)
-                ->call('saveMulti')->assertHasErrors('rows.1.amount');
+            $row = fn ($account, $side, $amount, $currency, $description = '') => ['key' => uniqid(), 'account' => $account, 'side' => $side, 'amount' => $amount, 'currency' => $currency, 'description' => $description];
+            $multi = Livewire::test(Multi::class)
+                ->set('rows', [$row($a->id, 'credit', '1,500', $afn->id, 'row one'), $row($b->id, 'debit', '0', $usd->id), $row(null, 'credit', '', $usd->id)])
+                ->call('save')->assertSet('rowErrors.1', __('Enter an amount greater than zero.'));
             $this->assertSame($before, Transaction::count());
 
-            $page->set('rows.1.amount', '70')->call('addRow')->assertCount('rows', 3)
-                ->call('saveMulti')->assertHasNoErrors()->assertSet('modal', '');
+            $multi->set('rows.1.amount', '70')->call('save')->assertSet('rowErrors', [])->assertSet('open', false)->assertSet('rows', [])->assertDispatched('entry-saved');
             $this->assertSame($before + 2, Transaction::count());
-            $this->assertSame('-70.0000', bcsub((string) Lookups::balances($b->fresh())[$usd->id], '0', 4));
+            $this->assertSame('-65.0000', bcsub((string) Lookups::balances($b->fresh())[$usd->id], '0', 4));
             $this->assertSame('row one', Transaction::query()->where('description', 'row one')->value('description'));
         });
     }
@@ -261,8 +270,7 @@ class TenantPagesTest extends TestCase
                 ->set('period', 'month')->set('type', (string) $general->id)->assertDontSee('shop rent')
                 ->set('type', '')->set('currency', (string) $afn->id)->assertSee('shop rent')
                 ->set('currency', '')
-                ->assertDontSee('id="expense-title"', false)
-                ->call('open')->assertSee('id="expense-title"', false)
+                ->assertSee('id="expense-title"', false)->assertSet('showForm', false)
                 ->set('expenseAccountId', $rent->id)->set('currencyId', $afn->id)->set('amount', '0')->set('description', 'paper')
                 ->call('save')->assertHasErrors('amount')
                 ->set('amount', '1,200')->call('save')->assertHasNoErrors()->assertSet('showForm', false)
@@ -472,8 +480,8 @@ class TenantPagesTest extends TestCase
         $this->as('owner@test.af');
         // the journal is its own page; Transactions is one menu line, its forms open from buttons on the page
         $this->get($this->base.'/journal')->assertOk()->assertDontSee('class="subnav', false)->assertDontSee('menu-sublink', false);
-        $this->get($this->base.'/entry')->assertOk()->assertDontSee('class="subnav', false)->assertSee(__('Multiple entries'))->assertSee(__("Today's transactions"))->assertDontSee('id="entry-title"', false);
-        $this->get($this->base.'/entry?side=debit&account=5')->assertOk()->assertSee('id="entry-title"', false);
+        $this->get($this->base.'/entry')->assertOk()->assertDontSee('class="subnav', false)->assertSee(__('Multiple entries'))->assertSee(__("Today's transactions"))->assertSee('open-multi', false);
+        $this->get($this->base.'/entry?side=debit')->assertOk()->assertSee('id="entry-title"', false);
         $this->get($this->base.'/settings/users')->assertOk()->assertSee('class="subnav', false)->assertSee(__('Roles & permissions'));
         $this->get($this->base.'/')->assertOk()->assertDontSee('class="subnav', false);
     }
