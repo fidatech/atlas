@@ -8,20 +8,10 @@
         @endif
         <h1 class="font-extrabold text-[26px]">{{ __('Sign in') }}</h1>
         <p class="text-muted text-[14px] mt-1 mb-6">{{ __('Welcome back to :company.', ['company' => $company]) }}</p>
-        <form method="POST" action="{{ $action }}" class="space-y-4" x-data="{ busy: false, show: false }" @submit="busy = true">
+        <form method="POST" action="{{ $action }}" class="space-y-4" x-data="{ busy: false }" @submit="busy = true">
             @csrf
-            <div>
-                <label class="field-label" for="email">{{ __('Email') }}</label>
-                <input id="email" name="email" type="text" inputmode="email" autocomplete="username" dir="ltr" class="input" value="{{ old('email', request('email')) }}" required @if (! request('email')) autofocus @endif>
-                @error('email')<p class="error">{{ $message }}</p>@enderror
-            </div>
-            <div>
-                <label class="field-label" for="password">{{ __('Password') }}</label>
-                <div class="relative">
-                    <input id="password" name="password" :type="show ? 'text' : 'password'" type="password" autocomplete="current-password" dir="ltr" class="input pe-12" required @if (request('email')) autofocus @endif>
-                    <button type="button" @click="show = !show" class="absolute inset-y-0 end-0 w-12 flex items-center justify-center text-muted" :aria-pressed="show" aria-label="{{ __('Show password') }}">{!! icon('lock', 'w-5 h-5') !!}</button>
-                </div>
-            </div>
+            <x-latin-input name="email" type="text" :label="__('Email')" icon="mail" :value="old('email', request('email'))" lower required autocomplete="username" inputmode="email" :autofocus="! request('email')" />
+            <x-latin-input name="password" type="password" :label="__('Password')" icon="lock" error="password" required autocomplete="current-password" :autofocus="(bool) request('email')" />
             <label class="flex items-center gap-2 text-[14px] text-muted"><input type="checkbox" name="remember" value="1" checked class="w-4 h-4 accent-brand"> {{ __('Keep me signed in on this device') }}</label>
             <button class="btn-brand w-full h-12 text-[15px]" :disabled="busy">
                 <span x-show="!busy">{{ __('Sign in') }}</span><span x-cloak x-show="busy">{{ __('Please wait…') }}</span>

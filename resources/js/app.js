@@ -34,6 +34,29 @@ document.addEventListener('alpine:init', () => {
         });
     });
 
+    // <input x-latin>: emails, passwords and addresses are always English. Persian/Arabic digits become
+    // 0-9; any other non-English letter is removed and a hint asks to switch the keyboard.
+    Alpine.directive('latin', (el, { modifiers }) => {
+        el.setAttribute('dir', 'ltr');
+        el.setAttribute('lang', 'en');
+        el.setAttribute('autocapitalize', 'off');
+        el.setAttribute('autocorrect', 'off');
+        el.setAttribute('spellcheck', 'false');
+        const hint = el.closest('[data-field]')?.querySelector('[data-latin-hint]');
+        el.addEventListener('input', () => {
+            let v = el.value.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+            const clean = modifiers.includes('lower') ? v.toLowerCase() : v;
+            const ascii = clean.replace(/[^\x20-\x7E]/g, '');
+            if (ascii !== el.value) {
+                const pos = el.selectionStart - (el.value.length - ascii.length);
+                el.value = ascii;
+                try { el.setSelectionRange(pos, pos); } catch (e) {}
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            if (hint && clean !== ascii) { hint.hidden = false; clearTimeout(hint._t); hint._t = setTimeout(() => (hint.hidden = true), 3500); }
+        });
+    });
+
     // Searchable account picker bound with wire:model; asks the server for at most 12 matches.
     Alpine.data('accountPicker', (opts = {}) => ({
         value: null, label: opts.label || '', q: '', open: false, items: [], active: 0, loading: false, timer: null,

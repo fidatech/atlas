@@ -20,7 +20,7 @@
                     @if ($tenant->domains->count() > 1)<button type="button" wire:click="removeDomain({{ $d->id }})" wire:confirm="{{ __('Remove this domain?') }}" class="btn-ghost btn-sm">{!! icon('x', 'w-4 h-4') !!}</button>@endif
                 </div>
             @endforeach
-            <form wire:submit="addDomain" class="flex gap-2"><input wire:model="newDomain" class="input h-10 num" dir="ltr" placeholder="kochai.atlas.af"><button class="btn-ghost h-10">{{ __('Add') }}</button></form>
+            <form wire:submit="addDomain" class="flex gap-2"><input x-latin wire:model="newDomain" class="input h-10 num" dir="ltr" placeholder="kochai.atlas.af"><button class="btn-ghost h-10">{{ __('Add') }}</button></form>
             @error('newDomain')<p class="error">{{ $message }}</p>@enderror
         </section>
 

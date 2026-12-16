@@ -8,13 +8,7 @@
                     <h1 class="mt-4 font-extrabold text-[24px]">{{ __('Sign in to your company') }}</h1>
                     <p class="text-muted text-[14px] mt-1">{{ __('Type the address of your company\'s system.') }}</p>
                 </div>
-                <div>
-                    <div class="flex items-stretch rounded-[14px] border border-line bg-white focus-within:outline-2 focus-within:outline-brand overflow-hidden" dir="ltr">
-                        <input name="address" value="{{ old('address') }}" class="flex-1 min-w-0 h-13 px-4 text-[16px] font-bold outline-none num" required autofocus autocomplete="organization" placeholder="kabulstar">
-                        <span class="flex items-center px-3 bg-chip text-muted text-[14px] font-semibold num">.{{ $base }}</span>
-                    </div>
-                    @error('address')<p class="error">{{ $message }}</p>@enderror
-                </div>
+                <x-latin-input name="address" icon="link" :suffix="'.'.$base" :value="old('address')" lower required autofocus autocomplete="organization" placeholder="kabulstar" />
                 <button class="btn-brand w-full h-12 text-[15px]">{{ __('Continue') }}</button>
                 <div class="text-center text-[13.5px] text-muted space-y-1">
                     <p>{{ __('Don\'t know the address? Ask your manager.') }}</p>
