@@ -11,12 +11,16 @@ use App\Models\User;
 class ClientCreator
 {
     /**
-     * @param  array{id:string,name:string,domain:string,locale?:string,plan_id?:?int,trial_days?:int,owner_name:string,owner_email:string,owner_password:string}  $data
+     * @param  array{id:string,name:string,domain:string,locale?:string,plan_id?:?int,trial_days?:int,owner_phone?:?string,province?:?string,seller_id?:?int,review?:?string,owner_name:string,owner_email:string,owner_password:string}  $data
      */
     public function create(array $data): Tenant
     {
         $locale = $data['locale'] ?? 'fa';
-        $tenant = Tenant::query()->create(['id' => $data['id'], 'name' => $data['name'], 'status' => 'active', 'locale' => $locale]);
+        $tenant = Tenant::query()->create([
+            'id' => $data['id'], 'name' => $data['name'], 'status' => 'active', 'locale' => $locale,
+            'owner_name' => $data['owner_name'], 'owner_email' => $data['owner_email'], 'owner_phone' => $data['owner_phone'] ?? null,
+            'province' => $data['province'] ?? null, 'seller_id' => $data['seller_id'] ?? null, 'review' => $data['review'] ?? null,
+        ]);
         $tenant->domains()->create(['domain' => strtolower($data['domain'])]);
         $tenant->run(function () use ($data, $locale) {
             app(TenantSetup::class)->run(true);

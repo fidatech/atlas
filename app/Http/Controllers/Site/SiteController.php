@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Services\Tenancy\ClientCreator;
+use App\Support\Central\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,7 +69,8 @@ class SiteController extends Controller
         try {
             app(ClientCreator::class)->create([
                 'id' => $data['address'], 'name' => $data['company'], 'domain' => $domain, 'locale' => $data['locale'],
-                'trial_days' => (int) config('atlas.trial_days'),
+                'trial_days' => (int) Settings::get('trial_days'),
+                'owner_phone' => $data['phone'], 'review' => 'new',
                 'owner_name' => $data['name'], 'owner_email' => strtolower($data['email']), 'owner_password' => $data['password'],
             ]);
             $tenant = Tenant::query()->findOrFail($data['address']);

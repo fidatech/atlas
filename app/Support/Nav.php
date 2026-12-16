@@ -69,6 +69,7 @@ class Nav
             ['route' => 'settings.roles', 'icon' => 'lock', 'tone' => 'debit', 'label' => __('Roles & permissions'), 'text' => __('What each role may see and do.'), 'can' => 'roles.manage', 'figure' => 'roles'],
             ['route' => 'settings.grades', 'icon' => 'filter', 'tone' => 'muted', 'label' => __('Account grades'), 'text' => __('Groups for your accounts, used in lists and reports.'), 'can' => 'grades.manage', 'figure' => 'grades'],
             ['route' => 'settings.activity', 'icon' => 'clock', 'tone' => 'muted', 'label' => __('Activity log'), 'text' => __('Sign-ins and every change to settings, users and rates.'), 'can' => 'users.manage', 'figure' => null],
+            ['route' => 'support', 'icon' => 'mail', 'tone' => 'credit', 'label' => __('Support'), 'text' => __('Ask Fida for help and read the answers; WhatsApp support.'), 'can' => null, 'figure' => null],
             ['route' => 'profile', 'icon' => 'bell', 'tone' => 'accent', 'label' => __('My profile'), 'text' => __('Your name, password, language and the notifications you receive.'), 'can' => null, 'figure' => null],
         ];
     }
@@ -105,7 +106,7 @@ class Nav
         $crumbs = [[__('Home'), route('dashboard')]];
         if (request()->routeIs('reports.*')) {
             $crumbs[] = [__('Reports'), route('reports')];
-        } elseif (request()->routeIs('settings.*', 'profile')) {
+        } elseif (request()->routeIs('settings.*', 'profile', 'support')) {
             $crumbs[] = [__('Administration'), route('administration')];
         } elseif (request()->routeIs('accounts.show', 'accounts.edit', 'accounts.create')) {
             $crumbs[] = [__('Accounts'), route('accounts.index')];

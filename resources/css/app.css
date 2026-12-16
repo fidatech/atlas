@@ -91,6 +91,7 @@
     .t th { @apply bg-[#F6F9FA] text-muted text-[12.5px] font-semibold text-start px-3 py-2.5 border-b border-line; }
     .t td { @apply px-3 py-2.5 border-b border-divider align-top; }
     .t tbody tr:last-child td { @apply border-b-0; }
+    .t .num { white-space: nowrap; }
     .t tfoot td, .t tfoot th { @apply border-t-2 border-line bg-[#F6F9FA] font-extrabold; }
     .side-link { @apply relative flex items-center gap-2.5 h-9 px-2.5 rounded-[9px] text-[13px] font-semibold text-[#4A5A60] hover:bg-[#F3F7F8] hover:text-brand; }
     .side-link svg { @apply text-[#6B7C82]; }

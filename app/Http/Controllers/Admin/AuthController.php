@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Central\AdminLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,12 +19,13 @@ class AuthController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $data = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
-        if (! Auth::attempt($data, $request->boolean('remember'))) {
+        if (! Auth::attempt($data + ['is_active' => true], $request->boolean('remember'))) {
             return back()->withInput($request->only('email'))->withErrors(['email' => __('Email or password is wrong.')]);
         }
         $request->session()->regenerate();
+        AdminLog::record('login', $request->userAgent());
 
-        return redirect()->intended(route('admin.tenants'));
+        return redirect()->intended(route('admin.home'));
     }
 
     public function logout(Request $request): RedirectResponse

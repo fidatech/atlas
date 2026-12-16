@@ -98,6 +98,7 @@
                         </div>
                         <div class="h-px bg-divider my-1"></div>
                         <a href="{{ route('profile') }}" wire:navigate class="flex items-center gap-2 px-3 py-2 rounded-lg text-[13.5px] hover:bg-page">{!! icon('users', 'w-4 h-4 text-muted') !!} {{ __('My profile') }}</a>
+                        <a href="{{ route('support') }}" wire:navigate class="flex items-center gap-2 px-3 py-2 rounded-lg text-[13.5px] hover:bg-page">{!! icon('mail', 'w-4 h-4 text-muted') !!} {{ __('Support') }}</a>
                         @if (Nav::canAdminister())
                             <a href="{{ route('administration') }}" wire:navigate class="flex items-center gap-2 px-3 py-2 rounded-lg text-[13.5px] hover:bg-page">{!! icon('gear', 'w-4 h-4 text-muted') !!} {{ __('Administration') }}</a>
                         @endif
@@ -153,6 +154,13 @@
         </div>
         @isset($subtitle)<p class="lg:hidden -mt-1 mb-3 text-[12.5px] text-muted">{{ $subtitle }}</p>@endisset
 
+        @foreach ($announcements ?? [] as $an)
+            <div x-data="{ hide: localStorage.getItem('an{{ $an->id }}') }" x-show="!hide" class="mb-4 flex items-start gap-3 px-4 py-3 rounded-[12px] border {{ ['info' => 'bg-brand-soft border-brand/20 text-brand', 'warning' => 'bg-accent-soft border-accent/40 text-accent-ink', 'danger' => 'bg-debit-soft border-debit/30 text-debit-ink'][$an->level] ?? '' }} print:hidden">
+                {!! icon('bell', 'w-5 h-5 shrink-0 mt-0.5') !!}
+                <div class="flex-1 min-w-0"><div class="font-extrabold text-[14px]">{{ $an->title }}</div><div class="text-[13px] whitespace-pre-line">{{ $an->body }}</div></div>
+                <button type="button" class="shrink-0 opacity-70 hover:opacity-100" @click="hide = true; try { localStorage.setItem('an{{ $an->id }}', 1) } catch (e) {}" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
+            </div>
+        @endforeach
         @if (session('ok'))
             <div x-data="{ show: true }" x-init="setTimeout(() => show = false, 4000)" x-show="show" x-transition
                  class="mb-4 flex items-center gap-2 px-4 py-3 rounded-[12px] bg-credit-soft text-credit-ink font-semibold text-[14px]">
