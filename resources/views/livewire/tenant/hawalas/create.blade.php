@@ -14,7 +14,7 @@
             <x-account-picker wire:model.live="partnerId" :selected="$partner" types="saraf,bank,customer" :label="$direction === 'out' ? __('Partner saraf who pays it') : __('Partner saraf who sent it')" />
             @error('partnerId')<p class="error" role="alert">{{ $message }}</p>@enderror
         </div>
-        <div class="sm:col-span-2"><x-currency-picker :currencies="$currencies" :selected="$currencyId" /></div>
+        <div class="sm:col-span-2"><x-currency-picker :currencies="$currencies" :selected="$currencyId" live /></div>
         <x-field :label="__('Amount')" for="hamount" error="amount" required>
             <input id="hamount" x-data x-amount wire:model.live.debounce.450ms="amount" class="input amount-input num" placeholder="0">
         </x-field>

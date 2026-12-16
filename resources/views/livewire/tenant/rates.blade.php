@@ -1,16 +1,13 @@
-<div>
-    <button type="button" wire:click="show" class="h-10 px-2.5 rounded-[10px] bg-accent/15 text-accent-ink hover:bg-accent/25 flex items-center gap-1.5 text-[12.5px] font-bold" title="{{ __('Today\'s rates') }}" aria-haspopup="dialog">
+<div x-data="{ open: $wire.entangle('open') }" @keydown.escape.window="open = false">
+    <button type="button" @click="open = true; $nextTick(() => document.querySelector('[id^=rate-]')?.focus())" class="h-10 px-2.5 rounded-[10px] bg-accent/15 text-accent-ink hover:bg-accent/25 flex items-center gap-1.5 text-[12.5px] font-bold" title="{{ __('Today\'s rates') }}" aria-haspopup="dialog">
         {!! icon('trend', 'w-[17px] h-[17px]') !!}<span class="max-sm:hidden">{{ __('Rates') }}</span>
-        <span wire:loading wire:target="show" class="w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin"></span>
     </button>
 
-    @if ($open)
-        @teleport('body')
-            <div class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="rates-title"
+    <template x-teleport="body">
+            <div x-cloak x-show="open" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="rates-title"
                  x-data="{ amount: '', from: 'USD', to: '{{ $rows->first()['currency']->code ?? 'USD' }}', r: { USD: 1, @foreach ($rows as $row)'{{ $row['currency']->code }}': {{ (float) $row['currency']->rate_to_usd }}, @endforeach },
-                     get result() { const a = parseFloat(String(this.amount).replace(/,/g, '')); if (!a || !this.r[this.from] || !this.r[this.to]) return ''; return (a / this.r[this.from] * this.r[this.to]).toLocaleString('en-US', { maximumFractionDigits: 2 }); } }"
-                 x-init="$nextTick(() => $refs.first?.focus())" @keydown.escape.window="$wire.set('open', false)">
-                <div class="absolute inset-0 bg-ink/45" wire:click="$set('open', false)"></div>
+                     get result() { const a = parseFloat(String(this.amount).replace(/,/g, '')); if (!a || !this.r[this.from] || !this.r[this.to]) return ''; return (a / this.r[this.from] * this.r[this.to]).toLocaleString('en-US', { maximumFractionDigits: 2 }); } }">
+                <div class="absolute inset-0 bg-ink/45" @click="open = false"></div>
                 <form wire:submit="save" class="relative w-full sm:max-w-[620px] max-h-[92dvh] flex flex-col bg-white rounded-t-[18px] sm:rounded-[16px] shadow-[0_14px_38px_rgba(18,28,45,.2)]">
                     <div class="flex items-center gap-3 px-5 py-3.5 border-b border-divider">
                         <x-tone-icon icon="trend" tone="accent" size="w-10 h-10" />
@@ -18,7 +15,7 @@
                             <h2 id="rates-title" class="font-extrabold text-[16px]">{{ __('Today\'s rates') }}</h2>
                             <p class="text-[12.5px] text-muted">{{ now()->translatedFormat('l') }} · {{ \App\Support\Cal::long(now()) }} · {{ __('Type a new rate only where the price changed.') }}</p>
                         </div>
-                        <button type="button" class="icon-btn w-9 h-9" wire:click="$set('open', false)" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
+                        <button type="button" class="icon-btn w-9 h-9" @click="open = false" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
                     </div>
 
                     <div class="overflow-y-auto">
@@ -93,7 +90,7 @@
                             <span></span>
                         @endcan
                         <div class="flex gap-2">
-                            <button type="button" class="btn-ghost" wire:click="$set('open', false)">{{ $canEdit ? __('Cancel') : __('Close') }}</button>
+                            <button type="button" class="btn-ghost" @click="open = false">{{ $canEdit ? __('Cancel') : __('Close') }}</button>
                             @if ($canEdit && $rows->isNotEmpty())
                                 <button type="submit" class="btn-brand" wire:loading.attr="disabled" wire:target="save">{!! icon('check', 'w-4 h-4') !!} {{ __('Save rates') }}</button>
                             @endif
@@ -101,6 +98,5 @@
                     </div>
                 </form>
             </div>
-        @endteleport
-    @endif
+    </template>
 </div>

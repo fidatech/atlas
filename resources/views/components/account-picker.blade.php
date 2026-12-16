@@ -1,7 +1,7 @@
 @props(['label' => null, 'selected' => null, 'types' => '', 'placeholder' => null])
-{{-- Usage: <x-account-picker wire:model.live="accountId" :selected="$account" /> --}}
+{{-- Usage: <x-account-picker wire:model.live="accountId" :selected="$account" />, or x-model="row.account" inside an Alpine form --}}
 <div x-data="accountPicker({ url: '{{ route('lookup.accounts') }}', types: '{{ $types }}', label: @js($selected ? $selected->name.' · #'.$selected->number : '') })"
-     x-modelable="value" {{ $attributes->whereStartsWith('wire:model') }} x-init="value = {{ $selected?->id ?? 'null' }}"
+     x-modelable="value" {{ $attributes->filter(fn ($v, $k) => str_starts_with($k, 'wire:model') || str_starts_with($k, 'x-model')) }} @if ($selected) x-init="value = {{ $selected->id }}" @endif
      class="relative" @click.outside="open = false">
     @if ($label)<label class="field-label">{{ $label }}</label>@endif
     <div x-show="value" class="flex items-center gap-2 h-[40px] max-lg:h-[46px] px-3.5 rounded-[9px] max-lg:rounded-[13px] border border-[#D5DEE3] bg-[#F8FAFB]">
