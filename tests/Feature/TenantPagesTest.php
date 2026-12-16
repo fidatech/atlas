@@ -9,10 +9,12 @@ use App\Livewire\Tenant\Expenses;
 use App\Livewire\Tenant\Hawalas\Index;
 use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Rates;
+use App\Livewire\Tenant\Reports\ClosingBalances;
 use App\Livewire\Tenant\Reports\Movement;
 use App\Livewire\Tenant\Reports\UsdBalances;
 use App\Livewire\Tenant\Settings\Company;
 use App\Models\Account;
+use App\Models\ClosingBalance;
 use App\Models\Currency;
 use App\Models\ExchangeRate;
 use App\Models\Setting;
@@ -379,6 +381,31 @@ class TenantPagesTest extends TestCase
         $this->assertTrue(str_contains($pdf, '/JavaScript'), 'the paper opened by Print asks for the printer dialog');
         $this->assertFalse(str_contains($this->get($this->base.'/export/journal.pdf?q=carpet')->getContent(), '/JavaScript'));
         $this->get($this->base.'/journal')->assertOk()->assertSee('journal.pdf?print=1', false);
+    }
+
+    public function test_closing_balance_is_saved_from_the_dashboard_and_listed_in_reports(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $usd = Currency::where('code', 'USD')->first();
+            Livewire::test(Dashboard::class)->assertSee('$wire.close('.$usd->id.')', false)->call('close', $usd->id);
+            $c = ClosingBalance::query()->sole();
+            $this->assertSame(['90.0000', '0.0000', '90.0000'], [(string) $c->credit, (string) $c->debit, (string) $c->balance]);   // +100 USD, then 10 USD sold
+
+            // the figure stays as it was closed, whatever is posted afterwards
+            app(Posting::class)->entry(Account::where('number', 2)->first(), $usd, '500', 'debit', true);
+            Livewire::test(ClosingBalances::class)->assertSee('USD')->assertSee('90')
+                ->set('from', now()->addDays(2)->toDateString())->assertViewHas('rows', fn ($r) => $r->total() === 0)
+                ->set('from', '')->call('remove', $c->id)->assertViewHas('rows', fn ($r) => $r->total() === 0);
+            Livewire::test(Dashboard::class)->call('close', $usd->id);
+
+            $this->actingAs(User::where('email', 'cashier@test.af')->first());
+            Livewire::test(Dashboard::class)->call('close', $usd->id)->assertForbidden();
+        });
+        $this->as('owner@test.af');
+        $this->get($this->base.'/reports/closing-balances')->assertOk()->assertSee('USD');
+        $this->assertStringStartsWith('%PDF', $this->get($this->base.'/export/closing-balances.pdf')->assertOk()->getContent());
+        $this->assertStringStartsWith('PK', $this->get($this->base.'/export/closing-balances.xlsx')->assertOk()->streamedContent());
     }
 
     public function test_pdf_and_excel_files_slip_and_whatsapp(): void

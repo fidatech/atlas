@@ -68,6 +68,7 @@ class Nav
                 $link(__('Creditors'), route('reports.creditors'), $is('reports.creditors'), 'reports.view'),
                 $link(__('Balances in dollars'), route('reports.usd-balances'), $is('reports.usd-balances'), 'reports.view'),
                 $link(__('Account movements'), route('reports.movement'), $is('reports.movement'), 'reports.view'),
+                $link(__('Closing balances'), route('reports.closing-balances'), $is('reports.closing-balances'), 'reports.view'),
                 $link(__('Profit & loss'), route('reports.profit'), $is('reports.profit'), 'reports.profit'),
             ]],
 
@@ -139,6 +140,7 @@ class Nav
             ]],
             ['group' => __('Activity'), 'items' => [
                 ['route' => 'reports.usd-balances', 'icon' => 'chart', 'tone' => 'credit', 'label' => __('Final balances in dollars'), 'text' => __('One final figure per account: its credit and debit balances in every currency, added up in dollars. PDF and Excel.'), 'can' => 'reports.view', 'figure' => null],
+                ['route' => 'reports.closing-balances', 'icon' => 'lock', 'tone' => 'brand', 'label' => __('Closing balances'), 'text' => __('The balances you closed from the dashboard, kept as they were at that moment.'), 'can' => 'reports.view', 'figure' => null],
                 ['route' => 'reports.movement', 'icon' => 'transfer', 'tone' => 'accent', 'label' => __('Account movements'), 'text' => __('Between two dates: what each account was credited and debited, per currency. PDF and Excel.'), 'can' => 'reports.view', 'figure' => null],
                 ['route' => 'journal', 'icon' => 'journal', 'tone' => 'brand', 'label' => __('Journal'), 'text' => __('Every transaction, filtered by type, user or date; deleted ones too.'), 'can' => 'accounts.view', 'figure' => 'today'],
                 ['route' => 'settings.activity', 'icon' => 'clock', 'tone' => 'muted', 'label' => __('Activity log'), 'text' => __('Who signed in and who changed settings, rates or users.'), 'can' => 'users.manage', 'figure' => null],

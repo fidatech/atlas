@@ -16,6 +16,7 @@
                 <h2 class="font-extrabold text-[15px]">{{ __('Final balance by currency') }}</h2>
                 <span class="text-[12px] text-muted max-sm:hidden">{{ __('Customers, sarafs and banks') }}</span>
                 <span class="flex-1 h-px bg-line" aria-hidden="true"></span>
+                @if ($canReports)<a href="{{ route('reports.closing-balances') }}" wire:navigate class="text-[11.5px] font-bold text-brand whitespace-nowrap" title="{{ __('Double-click a card to save its closing balance') }}">{{ __('Closing balances') }}</a>@endif
                 <span class="flex items-center gap-3 text-[11.5px] font-semibold text-muted">
                     <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-credit"></span>{{ __('Credit') }}</span>
                     <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-debit"></span>{{ __('Debit') }}</span>
@@ -24,7 +25,14 @@
             <div class="grid grid-cols-2 md:grid-cols-3 gap-2.5 lg:gap-3">
                 @foreach ($positions as $p)
                     @php $sign = bccomp($p['net'], '0', 4); $isCr = $sign > 0; $tone = $sign === 0 ? 'muted' : ($isCr ? 'credit' : 'debit'); @endphp
-                    <a href="{{ $canReports ? route($isCr ? 'reports.creditors' : 'reports.debtors', ['c' => $p['currency']->id]) : route('journal') }}" wire:navigate
+                    {{-- one click opens the report (after a short wait); a double click saves the closing balance of this moment --}}
+                    <a href="{{ $canReports ? route($isCr ? 'reports.creditors' : 'reports.debtors', ['c' => $p['currency']->id]) : route('journal') }}"
+                       @if ($canReports)
+                           x-data="{ t: null, saved: false }" title="{{ __('Double-click to save the closing balance') }}"
+                           @click.prevent="clearTimeout(t); t = setTimeout(() => Livewire.navigate($el.href), 320)"
+                           @dblclick.prevent="clearTimeout(t); if (!saved) { saved = true; $wire.close({{ $p['currency']->id }}); setTimeout(() => saved = false, 4000) }"
+                           :class="saved && 'ring-2 ring-brand'"
+                       @else wire:navigate @endif
                        class="relative overflow-hidden rounded-[12px] border p-3 lg:p-3.5 transition hover:-translate-y-0.5 {{ $tone === 'credit' ? 'bg-[#F0F9F3] border-credit/25 hover:border-credit/60' : ($tone === 'debit' ? 'bg-[#FEF2F2] border-debit/25 hover:border-debit/60' : 'bg-white border-line') }}">
                         <span class="absolute inset-y-0 start-0 w-1 {{ $tone === 'credit' ? 'bg-credit' : ($tone === 'debit' ? 'bg-debit' : 'bg-line') }}" aria-hidden="true"></span>
                         <span class="flex items-center justify-between gap-2">
@@ -36,6 +44,9 @@
                             <span><span class="text-credit font-bold">↑</span> {{ money($p['credit'], 0) }}</span>
                             <span><span class="text-debit font-bold">↓</span> {{ money($p['debit'], 0) }}</span>
                         </span>
+                        @if ($canReports && isset($lastClosed[$p['currency']->id]))
+                            <span class="block mt-1 text-[10.5px] text-muted">{{ __('Closed') }}: <span class="num" dir="ltr">{{ cal_date($lastClosed[$p['currency']->id], true) }}</span></span>
+                        @endif
                     </a>
                 @endforeach
             </div>
