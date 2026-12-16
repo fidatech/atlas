@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\Tenant\Accounts\Form;
 use App\Livewire\Tenant\Dashboard;
 use App\Livewire\Tenant\Entries\Create;
+use App\Livewire\Tenant\Expenses;
 use App\Livewire\Tenant\Hawalas\Index;
 use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Rates;
@@ -233,6 +234,39 @@ class TenantPagesTest extends TestCase
                 // all hawalas: today by default, both directions
                 ->call('show', 'all')->call('clearFilters')->assertSee('Today Out')->assertDontSee('Old Waiting')
                 ->set('from', now()->subDays(10)->toDateString())->assertSee('Old Waiting')->assertSee('Old Out');
+        });
+    }
+
+    public function test_expenses_page_filters_and_saves_from_the_dialog(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $usd = Currency::where('code', 'USD')->first();
+            $afn = Currency::where('code', 'AFN')->first();
+            $general = Account::system(Account::GENERAL_EXPENSE);
+            $rent = Account::create(['number' => 30, 'type' => 'expense', 'name' => 'Rent']);
+            $p = app(Posting::class);
+            $p->entry(Account::where('number', 2)->first(), $afn, '50000', 'credit', true);
+            $p->expense($rent, $afn, '7000', 'shop rent');
+            $p->expense($general, $usd, '20', 'tea last month', now()->subMonthNoOverflow()->startOfMonth()->addDays(2));
+
+            $page = Livewire::test(Expenses::class)
+                ->assertSee('shop rent')->assertDontSee('tea last month')
+                ->assertViewHas('count', 1)
+                ->set('period', 'last')->assertSee('tea last month')->assertDontSee('shop rent')
+                ->set('period', 'month')->set('type', (string) $general->id)->assertDontSee('shop rent')
+                ->set('type', '')->set('currency', (string) $afn->id)->assertSee('shop rent')
+                ->set('currency', '')
+                ->assertDontSee('id="expense-title"', false)
+                ->call('open')->assertSee('id="expense-title"', false)
+                ->set('expenseAccountId', $rent->id)->set('currencyId', $afn->id)->set('amount', '0')->set('description', 'paper')
+                ->call('save')->assertHasErrors('amount')
+                ->set('amount', '1,200')->call('save')->assertHasNoErrors()->assertSet('showForm', false)
+                ->assertSee('paper')->assertViewHas('count', 2);
+
+            $tx = Transaction::where('description', 'paper')->first();
+            $this->assertSame('expense', $tx->type);
+            $page->call('void', $tx->id)->assertDontSee('paper');
         });
     }
 

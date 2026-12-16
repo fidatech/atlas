@@ -200,3 +200,12 @@
     h1, h2, h3 { break-after: avoid; }
     .print-head { display: flex !important; }
 }
+
+/* Tables: a column's heading and its cells sit on the same side in both directions.
+   Numbers and dates are left-to-right text, so a logical "start" would put them on the other
+   side from their heading in a right-to-left page; the side is therefore set physically. */
+html[dir='rtl'] .t th, html[dir='rtl'] .t td { text-align: right; }
+html[dir='ltr'] .t th, html[dir='ltr'] .t td { text-align: left; }
+html[dir='rtl'] .t th.text-end, html[dir='rtl'] .t td.text-end, html[dir='rtl'] .t th.text-left, html[dir='rtl'] .t td.text-left { text-align: left; }
+html[dir='ltr'] .t th.text-end, html[dir='ltr'] .t td.text-end, html[dir='ltr'] .t th.text-right, html[dir='ltr'] .t td.text-right { text-align: right; }
+html .t th.text-center, html .t td.text-center { text-align: center; }
