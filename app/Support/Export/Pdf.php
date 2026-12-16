@@ -59,7 +59,12 @@ class Pdf
         $pdf = self::make($format, $orientation, $footer ? [12, 12, 14, 16] : [6, 6, 6, 6]);
         $pdf->SetTitle($name);
         if ($footer) {
-            $pdf->SetHTMLFooter('<table width="100%" style="font-size:8pt;color:#56656B;border-top:0.2mm solid #DCE4E8"><tr><td style="padding-top:2mm">'.e($data['company'] ?? '').'</td><td align="center" style="padding-top:2mm">'.self::ltr(now()->format('Y-m-d H:i')).'</td><td style="padding-top:2mm;text-align:'.(SetLocale::isRtl() ? 'left' : 'right').'">{PAGENO} / {nbpg}</td></tr></table>');
+            $by = auth()->user()?->name;
+            $printed = __('Printed on :date', ['date' => self::ltr(now()->cal(true))]).($by ? ' · '.e($by) : '');
+            $pdf->SetHTMLFooter('<table width="100%" style="font-size:8pt;color:#56656B;border-top:0.2mm solid #DCE4E8"><tr><td style="padding-top:2mm">'.$printed.'</td><td align="center" style="padding-top:2mm">'.e($data['company'] ?? '').'</td><td style="padding-top:2mm;text-align:'.(SetLocale::isRtl() ? 'left' : 'right').'">{PAGENO} / {nbpg}</td></tr></table>');
+        }
+        if (request()->boolean('print')) {
+            $pdf->SetJS('this.print();'); // the Print button opens this paper and the printer dialog with it
         }
         $pdf->WriteHTML(view($view, $data)->render());
         $file = preg_replace('/[^\pL\pN\-_ .]+/u', '', $name).'.pdf';

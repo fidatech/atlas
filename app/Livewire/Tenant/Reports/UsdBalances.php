@@ -25,9 +25,9 @@ class UsdBalances extends Component
     #[Url(except: '')]
     public string $side = '';
 
-    /** number, credit (biggest credit first), debit (biggest debit first) */
-    #[Url(except: 'number')]
-    public string $sort = 'number';
+    /** amount (biggest final balance first), credit (biggest credit first), debit (biggest debit first), number */
+    #[Url(except: 'amount')]
+    public string $sort = 'amount';
 
     #[Url(except: '')]
     public string $q = '';
@@ -39,7 +39,7 @@ class UsdBalances extends Component
 
     /**
      * @param  array{type?:?string,side?:?string,sort?:?string,q?:?string}  $f
-     * @return array{accounts:Collection,credit:string,debit:string,net:string,creditors:int,debtors:int}
+     * @return array{accounts:Collection,codes:list<string>,credit:string,debit:string,net:string,creditors:int,debtors:int}
      */
     public static function compute(array $f): array
     {
@@ -86,8 +86,18 @@ class UsdBalances extends Component
         $accounts = match ($f['sort'] ?? '') {
             'credit' => $accounts->sortByDesc(fn ($a) => (float) $a['net'])->values(),
             'debit' => $accounts->sortBy(fn ($a) => (float) $a['net'])->values(),
-            default => $accounts,
+            'number' => $accounts,
+            default => $accounts->sortByDesc(fn ($a) => abs((float) $a['net']))->values(),   // the biggest balance first, whichever side
         };
+        // one column per currency that any listed account has a balance in
+        $codes = [];
+        foreach ($accounts as $a) {
+            foreach ($a['parts'] as $p) {
+                $codes[$p['code']] = $p['sort'];
+            }
+        }
+        asort($codes);
+        $totals['codes'] = array_keys($codes);
 
         return ['accounts' => $accounts] + $totals;
     }
@@ -101,7 +111,7 @@ class UsdBalances extends Component
 
         return view('livewire.tenant.reports.usd-balances', $data + [
             'list' => $list,
-            'query' => array_filter(['type' => $this->type, 'side' => $this->side, 'sort' => $this->sort === 'number' ? '' : $this->sort, 'q' => trim($this->q)]),
+            'query' => array_filter(['type' => $this->type, 'side' => $this->side, 'sort' => $this->sort === 'amount' ? '' : $this->sort, 'q' => trim($this->q)]),
         ])->title(__('Final balances in dollars'));
     }
 }

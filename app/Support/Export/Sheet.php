@@ -68,7 +68,7 @@ class Sheet
                 $cells = [];
                 foreach ($r as $i => $v) {
                     $tone = match ($tones[$i] ?? '') {
-                        'credit' => 'credit', 'debit' => 'debit',
+                        'credit' => $v === '-' ? '' : 'credit', 'debit' => $v === '-' ? '' : 'debit',
                         'signed' => is_numeric($v) && (float) $v != 0.0 ? ((float) $v > 0 ? 'credit' : 'debit') : '',
                         'word' => is_numeric($r[$i - 1] ?? null) && (float) $r[$i - 1] != 0.0 ? ((float) $r[$i - 1] > 0 ? 'credit' : 'debit') : '',
                         default => '',

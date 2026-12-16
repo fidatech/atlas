@@ -11,7 +11,7 @@ use Livewire\Component;
 
 /**
  * Account movements: between two dates, what each account was credited and debited, per currency.
- * One block per account (in the order of the account numbers), one row per currency.
+ * One block per account (the account that moved the most first), one row per currency.
  */
 class Movement extends Component
 {
@@ -86,7 +86,8 @@ class Movement extends Component
         $accounts = $lines->groupBy('id')->map(fn ($g) => [
             'id' => $g[0]->id, 'number' => $g[0]->number, 'name' => $g[0]->name, 'type' => $g[0]->type,
             'rows' => $g->map($row)->filter(fn ($r) => $r['currency'])->values(),
-        ])->values();
+        ])->map(fn ($a) => $a + ['usd' => (float) $a['rows']->reduce(fn ($t, $r) => bcadd($t, $r['currency']->toUsd(bcadd($r['credit'], $r['debit'], 4)), 4), '0')])
+            ->sortByDesc('usd')->values();   // the account that moved the most money (valued in dollars) first
         $totals = $lines->groupBy('currency_id')->map(fn ($g, $id) => [
             'currency' => $currencies[$id] ?? null,
             'credit' => (string) $g->reduce(fn ($c, $r) => bcadd($c, (string) $r->cr, 4), '0'),

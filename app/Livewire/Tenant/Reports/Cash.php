@@ -32,7 +32,8 @@ class Cash extends Component
             'usd' => $c->toUsd($balances[$c->id] ?? '0'),
             'in' => (string) ($day[$c->id]->cash_in ?? '0'),
             'out' => (string) ($day[$c->id]->cash_out ?? '0'),
-        ])->filter(fn ($r) => bccomp($r['balance'], '0', 4) !== 0 || bccomp($r['in'], '0', 4) !== 0 || bccomp($r['out'], '0', 4) !== 0)->values();
+        ])->filter(fn ($r) => bccomp($r['balance'], '0', 4) !== 0 || bccomp($r['in'], '0', 4) !== 0 || bccomp($r['out'], '0', 4) !== 0)
+            ->sortByDesc(fn ($r) => abs((float) $r['usd']))->values();   // the biggest holding first
 
         return ['rows' => $rows, 'totalUsd' => $rows->reduce(fn ($c, $r) => bcadd($c, $r['usd'], 4), '0'), 'day' => $date];
     }

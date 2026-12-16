@@ -288,11 +288,11 @@ class TenantPagesTest extends TestCase
 
             // movements of today, one block per account in the order of the numbers, one row per currency
             $d = Movement::compute(['from' => now()->toDateString(), 'to' => now()->toDateString()]);
-            $this->assertSame([2, 3], $d['accounts']->pluck('number')->map(fn ($n) => (int) $n)->all());
-            $n = $d['accounts'][1]['rows']->keyBy(fn ($r) => $r['currency']->code);
+            $this->assertSame([3, 2], $d['accounts']->pluck('number')->map(fn ($n) => (int) $n)->all(), 'the account that moved the most money comes first');
+            $n = $d['accounts'][0]['rows']->keyBy(fn ($r) => $r['currency']->code);
             $this->assertSame(['50.0000', '0.0000', '50.0000'], [$n['USD']['credit'], $n['USD']['debit'], $n['USD']['net']], 'the entry of ten days ago is outside the period');
             $this->assertSame(['0.0000', '14000.0000', '-14000.0000'], [$n['AFN']['credit'], $n['AFN']['debit'], $n['AFN']['net']]);
-            $k = $d['accounts'][0]['rows']->keyBy(fn ($r) => $r['currency']->code);
+            $k = $d['accounts'][1]['rows']->keyBy(fn ($r) => $r['currency']->code);
             $this->assertSame(['100.0000', '10.0000'], [$k['USD']['credit'], $k['USD']['debit']]);
             $this->assertSame('150.0000', $d['totals']->first(fn ($t) => $t['currency']->code === 'USD')['credit']);
 
@@ -319,16 +319,78 @@ class TenantPagesTest extends TestCase
         $this->get($this->base.'/export/movement.pdf')->assertForbidden();
     }
 
+    public function test_journal_filters_search_page_length_and_filtered_exports(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $usd = Currency::where('code', 'USD')->first();
+            $afn = Currency::where('code', 'AFN')->first();
+            $kamal = Account::where('number', 2)->first();
+            $nasir = Account::create(['number' => 3, 'type' => 'customer', 'name' => 'Nasir']);
+            $p = app(Posting::class);
+            $p->entry($nasir, $afn, '12345', 'credit', true, 'carpet money');
+            $old = now()->subDays(20)->setTime(11, 0);
+            $p->entry($nasir, $usd, '77', 'debit', true, 'old loan', $old);
+            for ($i = 0; $i < 30; $i++) {
+                $p->entry($kamal, $usd, '1', 'credit', true, 'small '.$i);
+            }
+            $names = fn (array $f) => Journal::filtered($f)->get()->map(fn ($t) => $t->description)->all();
+
+            // the search looks in the description, the account name, the amount, the currency and the date
+            $this->assertSame(['carpet money'], $names(['q' => 'carpet']));
+            $this->assertEqualsCanonicalizing(['carpet money', 'old loan'], $names(['q' => 'Nasir']));
+            $this->assertSame(['carpet money'], $names(['q' => '12,345']));
+            $this->assertSame(['old loan'], $names(['q' => '77']));
+            $this->assertContains('carpet money', $names(['q' => 'afn']));
+            $this->assertNotContains('old loan', $names(['q' => 'afn']));
+            $this->assertSame(['old loan'], $names(['q' => $old->toDateString()]));
+            $this->assertSame(['old loan'], $names(['q' => Cal::format($old, false, 'shamsi')]));
+            // the filters
+            $this->assertEqualsCanonicalizing(['carpet money', 'old loan'], $names(['account' => $nasir->id]));
+            $this->assertSame(['carpet money'], $names(['account' => $nasir->id, 'currency' => $afn->id]));
+            $this->assertSame(['old loan'], $names(['type' => 'withdrawal', 'from' => $old->toDateString(), 'to' => $old->toDateString()]));
+
+            Livewire::test(Journal::class)
+                ->assertViewHas('txs', fn ($t) => $t->count() === 25 && $t->total() === 34)
+                ->set('per', '50')->assertViewHas('txs', fn ($t) => $t->count() === 34)
+                ->set('per', 'all')->assertViewHas('txs', fn ($t) => $t->count() === 34 && ! $t->hasPages())
+                ->set('account', (string) $nasir->id)->assertViewHas('txs', fn ($t) => $t->total() === 2)->assertSee('old loan')
+                ->set('currency', (string) $afn->id)->assertDontSee('old loan')->assertSee('carpet money')
+                ->assertSee('account='.$nasir->id, false)
+                ->call('clearFilters')->assertSet('account', '')->assertViewHas('txs', fn ($t) => $t->total() === 34)
+                ->call('period', 'today')->assertViewHas('txs', fn ($t) => $t->total() === 33);
+        });
+
+        // the Excel file holds what the filters show, and nothing else
+        $this->as('owner@test.af');
+        $nasirId = $this->client->run(fn () => Account::where('number', 3)->value('id'));
+        $xlsx = $this->get($this->base.'/export/journal.xlsx?account='.$nasirId)->assertOk()->streamedContent();
+        $file = tempnam(sys_get_temp_dir(), 'x');
+        file_put_contents($file, $xlsx);
+        $zip = new \ZipArchive;
+        $zip->open($file);
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml').$zip->getFromName('xl/sharedStrings.xml');
+        $zip->close();
+        unlink($file);
+        $this->assertStringContainsString('carpet money', $sheet);
+        $this->assertStringContainsString('old loan', $sheet);
+        $this->assertStringNotContainsString('small 3', $sheet);
+        $pdf = $this->get($this->base.'/export/journal.pdf?print=1&q=carpet')->assertOk()->getContent();
+        $this->assertTrue(str_contains($pdf, '/JavaScript'), 'the paper opened by Print asks for the printer dialog');
+        $this->assertFalse(str_contains($this->get($this->base.'/export/journal.pdf?q=carpet')->getContent(), '/JavaScript'));
+        $this->get($this->base.'/journal')->assertOk()->assertSee('journal.pdf?print=1', false);
+    }
+
     public function test_pdf_and_excel_files_slip_and_whatsapp(): void
     {
         $this->as('owner@test.af');
         [$accountId, $usd, $txId] = $this->client->run(fn () => [Account::where('number', 2)->value('id'), Currency::where('code', 'USD')->value('id'),
             Transaction::where('type', 'deposit')->value('id')]);
-        foreach (["/export/statement/{$accountId}.pdf?c={$usd}", '/export/journal.pdf', "/export/creditors.pdf?c={$usd}", "/export/debtors.pdf?c={$usd}", '/export/cash.pdf', '/export/profit.pdf', '/export/movement.pdf', '/export/balances-usd.pdf', "/transactions/{$txId}/slip?pdf=1", "/transactions/{$txId}/slip?pdf=1&w=80"] as $path) {
+        foreach (["/export/statement/{$accountId}.pdf?c={$usd}", '/export/journal.pdf', "/export/creditors.pdf?c={$usd}", "/export/debtors.pdf?c={$usd}", '/export/creditors.pdf', '/export/cash.pdf', '/export/profit.pdf', '/export/movement.pdf', '/export/balances-usd.pdf', "/transactions/{$txId}/slip?pdf=1", "/transactions/{$txId}/slip?pdf=1&w=80"] as $path) {
             $r = $this->get($this->base.$path)->assertOk()->assertHeader('Content-Type', 'application/pdf');
             $this->assertStringStartsWith('%PDF', $r->getContent());
         }
-        foreach (["/export/statement/{$accountId}.xlsx?c={$usd}", '/export/journal.xlsx', "/export/creditors.xlsx?c={$usd}", '/export/cash.xlsx', '/export/profit.xlsx', '/export/movement.xlsx', '/export/balances-usd.xlsx'] as $path) {
+        foreach (["/export/statement/{$accountId}.xlsx?c={$usd}", '/export/journal.xlsx', "/export/creditors.xlsx?c={$usd}", '/export/creditors.xlsx', '/export/debtors.xlsx', '/export/cash.xlsx', '/export/profit.xlsx', '/export/movement.xlsx', '/export/balances-usd.xlsx'] as $path) {
             $this->assertStringStartsWith('PK', $this->get($this->base.$path)->assertOk()->streamedContent());
         }
         $this->get($this->base.'/export/journal.docx')->assertNotFound();

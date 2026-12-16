@@ -86,6 +86,37 @@ class Cal
         return sprintf('%04d-%02d-%02d', $y, $m, $day).($time ? ' '.$d->format('H:i') : '');
     }
 
+    /**
+     * Read a date someone typed ("1405-09-25", "2026/12/16", "25-9-1405") in any of the calendars.
+     * A year from 1700 on is Gregorian; otherwise the day is looked for in the chosen calendar, then the others.
+     */
+    public static function parse(string $text, ?string $cal = null): ?Carbon
+    {
+        $text = strtr(trim($text), ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9']);
+        if (! preg_match('/^(\d{1,4})[\/\-.](\d{1,2})[\/\-.](\d{1,4})$/', $text, $m)) {
+            return null;
+        }
+        [$y, $mo, $d] = strlen($m[1]) >= 3 ? [(int) $m[1], (int) $m[2], (int) $m[3]] : [(int) $m[3], (int) $m[2], (int) $m[1]];
+        if ($y < 100 || $mo < 1 || $mo > 12 || $d < 1 || $d > 31) {
+            return null;
+        }
+        if ($y >= 1700) {
+            return checkdate($mo, $d, $y) ? Carbon::create($y, $mo, $d)->startOfDay() : null;
+        }
+        $cal ??= self::current();
+        foreach (array_unique([$cal === 'gregorian' ? 'shamsi' : $cal, 'shamsi', 'qamari']) as $c) {
+            $guess = $c === 'shamsi' ? $y + 621 : (int) floor($y * 0.970224 + 621.5774);
+            $day = Carbon::create($guess, 1, 1)->subDays(40);
+            for ($i = 0; $i < 480; $i++, $day->addDay()) {
+                if (self::convert($day->year, $day->month, $day->day, $c) === [$y, $mo, $d]) {
+                    return $day->copy()->startOfDay();
+                }
+            }
+        }
+
+        return null;
+    }
+
     /** "25 قوس 1405" */
     public static function long(DateTimeInterface|string $date, ?string $cal = null): string
     {
