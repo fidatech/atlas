@@ -79,10 +79,10 @@
                                     <td class="max-w-[320px]">{{ $tx->description }}</td>
                                     <td class="text-end num font-extrabold text-debit whitespace-nowrap">{{ money($line?->debit ?? 0) }} <span class="text-[11px]">{{ $line?->currency?->code }}</span></td>
                                     <td class="text-muted text-[12.5px] whitespace-nowrap">{{ $tx->creator?->name }}</td>
-                                    <td class="print:hidden"><div class="flex justify-end gap-0.5 -my-1.5">
-                                        <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn hover:text-brand hover:bg-brand-soft" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
+                                    <td class="print:hidden"><div class="flex justify-end gap-1 -my-1.5">
+                                        <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn act-print" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
                                         @can('transactions.void')
-                                            <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn hover:text-debit hover:bg-debit-soft" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
+                                            <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn act-del" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
                                         @endcan
                                     </div></td>
                                 </tr>

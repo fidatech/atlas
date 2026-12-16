@@ -142,10 +142,6 @@
                         </div>
                         <div class="h-px bg-divider my-1"></div>
                         <a href="{{ route('profile') }}" wire:navigate.hover class="flex items-center gap-2 px-3 py-2 rounded-lg text-[13.5px] hover:bg-page">{!! icon('users', 'w-4 h-4 text-muted') !!} {{ __('My profile') }}</a>
-                        <a href="{{ route('support') }}" wire:navigate.hover class="flex items-center gap-2 px-3 py-2 rounded-lg text-[13.5px] hover:bg-page">{!! icon('mail', 'w-4 h-4 text-muted') !!} {{ __('Support') }}</a>
-                        @if (Nav::canAdminister())
-                            <a href="{{ route('administration') }}" wire:navigate.hover class="flex items-center gap-2 px-3 py-2 rounded-lg text-[13.5px] hover:bg-page">{!! icon('gear', 'w-4 h-4 text-muted') !!} {{ __('Administration') }}</a>
-                        @endif
                         <div class="h-px bg-divider my-1"></div>
                         <form method="POST" action="{{ route('logout') }}">@csrf
                             <button class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[13.5px] text-debit hover:bg-debit-soft">{!! icon('logout', 'w-4 h-4') !!} {{ __('Sign out') }}</button>

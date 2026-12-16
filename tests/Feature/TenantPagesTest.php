@@ -429,18 +429,18 @@ class TenantPagesTest extends TestCase
             $n = Account::create(['number' => 3, 'type' => 'customer', 'name' => 'Nasir']);
             $p = app(Posting::class);
             $at = now()->subHours(5);
-            $p->entry($n, $afn, '100', 'credit', true, 'r1', $at->copy()->addMinutes(1));
-            $p->entry($n, $usd, '50', 'credit', true, 'r2', $at->copy()->addMinutes(2));
-            $p->entry($n, $afn, '300', 'credit', true, 'r3', $at->copy()->addMinutes(3));
-            $p->entry($n, $usd, '20', 'debit', true, 'r4', $at->copy()->addMinutes(4));
+            $p->entry($n, $afn, '100', 'credit', true, 'line-alpha', $at->copy()->addMinutes(1));
+            $p->entry($n, $usd, '50', 'credit', true, 'line-bravo', $at->copy()->addMinutes(2));
+            $p->entry($n, $afn, '300', 'credit', true, 'line-charlie', $at->copy()->addMinutes(3));
+            $p->entry($n, $usd, '20', 'debit', true, 'line-delta', $at->copy()->addMinutes(4));
 
             // all currencies: each line carries the balance of its own currency
             $all = app(Statement::class)->for($n, null);
-            $this->assertSame([['r1', '100.0000'], ['r2', '50.0000'], ['r3', '400.0000'], ['r4', '30.0000']], array_map(fn ($l) => [$l->description, $l->balance], $all['lines']));
+            $this->assertSame([['line-alpha', '100.0000'], ['line-bravo', '50.0000'], ['line-charlie', '400.0000'], ['line-delta', '30.0000']], array_map(fn ($l) => [$l->description, $l->balance], $all['lines']));
             $this->assertSame(['400.0000', '30.0000'], [$all['currencies'][$afn->id]['closing'], $all['currencies'][$usd->id]['closing']]);
             // one currency: only its lines
             $one = app(Statement::class)->for($n, $usd->id);
-            $this->assertSame(['r2', 'r4'], array_map(fn ($l) => $l->description, $one['lines']));
+            $this->assertSame(['line-bravo', 'line-delta'], array_map(fn ($l) => $l->description, $one['lines']));
             $this->assertSame('30.0000', $one['closing']);
             // an opening balance per currency when the period starts later
             $late = app(Statement::class)->for($n, null, $at->copy()->addMinutes(3)->subSeconds(10)->toDateTimeString());
@@ -448,10 +448,10 @@ class TenantPagesTest extends TestCase
 
             // the page: summary with the final balance in dollars (400 AFN at 70 + 30 USD), and the filter
             Livewire::test(Show::class, ['account' => $n])
-                ->assertSet('currency', null)->assertSee(['r1', 'r2', 'r3', 'r4'])->assertSee(__('Final balance in dollars'))
+                ->assertSet('currency', null)->assertSee(['line-alpha', 'line-bravo', 'line-charlie', 'line-delta'])->assertSee(__('Final balance in dollars'))
                 ->assertViewHas('usd', fn ($v) => bccomp($v, '35.7142', 4) === 0)
                 ->assertSee('open-account-exchange', false)->assertDontSee('/entry?account=', false)
-                ->set('currency', $usd->id)->assertSee('r2')->assertDontSee('r1')->assertDontSee('r3');
+                ->set('currency', $usd->id)->assertSee('line-bravo')->assertDontSee('line-alpha')->assertDontSee('line-charlie');
 
             // the dialogs of the page: an entry tied to this account, and an exchange inside it
             Livewire::test(\App\Livewire\Tenant\Entries\Form::class, ['fixedAccount' => $n->id])
@@ -480,7 +480,7 @@ class TenantPagesTest extends TestCase
         $zip->close();
         unlink($file);
         $this->assertStringContainsString('AFN', $styles, 'amounts carry their currency in the number format');
-        $this->assertStringContainsString('r3', $sheet);
+        $this->assertStringContainsString('line-charlie', $sheet);
         $this->assertStringContainsString(__('Final balance in dollars'), $sheet);
     }
 
@@ -501,6 +501,23 @@ class TenantPagesTest extends TestCase
         $to = $this->get($this->base."/transactions/{$txId}/whatsapp")->assertRedirect()->headers->get('Location');
         $this->assertStringStartsWith('https://wa.me/93700000000?text=', $to);
         $this->assertStringContainsString('Kamal', rawurldecode($to));
+        $text = rawurldecode(substr($to, strpos($to, 'text=') + 5));
+        foreach (['🔖 *'.__('Code').':* 2', '📄 *'.__('Transaction type').':* 🟢', '+*100 USD*', '📊 *'.__('Balance').':*', __('Thank you for choosing us!'), '📌'] as $part) {
+            $this->assertStringContainsString($part, $text);
+        }
+        // an account without a number: the message itself comes back, and the page copies it
+        $plain = $this->client->run(function () {
+            $n = Account::create(['number' => 9, 'type' => 'saraf', 'name' => 'No Number']);
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+
+            return app(Posting::class)->entry($n, Currency::where('code', 'USD')->first(), '70', 'debit', true)->id;
+        });
+        $this->as('owner@test.af');
+        $this->get($this->base."/transactions/{$plain}/whatsapp")->assertOk()->assertHeader('Content-Type', 'text/plain; charset=UTF-8')->assertSee('No Number')->assertSee('-*70 USD*', false);
+        $this->get($this->base."/transactions/{$txId}/whatsapp?text=1")->assertOk()->assertSee('Kamal');
+        $this->get($this->base.'/journal')->assertOk()->assertSee('data-wa="copy"', false)->assertSee('data-wa="send"', false);
+        $this->get($this->base.'/administration')->assertOk()->assertDontSee(__('Ask Fida for help and read the answers; WhatsApp support.'));
+        $this->get($this->base.'/reports')->assertOk()->assertDontSee(__('Every transaction, filtered by type, user or date; deleted ones too.'));
         $this->get($this->base.'/journal')->assertOk()->assertSee("/transactions/{$txId}/whatsapp", false)->assertSee("/transactions/{$txId}/slip", false);
         $this->get($this->base.'/reports/balances')->assertRedirect();
         $this->get($this->base.'/reports/creditors')->assertOk()->assertSee('Kamal');

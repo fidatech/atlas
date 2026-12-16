@@ -72,7 +72,7 @@
                         @endforeach
                         <td class="text-end num font-bold">{{ money($r->usd) }}</td>
                         <td class="text-end whitespace-nowrap print:hidden">
-                            @if ($wa)<a href="{{ $wa }}" target="_blank" rel="noopener" class="act-btn text-credit hover:bg-credit-soft" title="{{ $debtors ? __('Send a reminder on WhatsApp') : __('WhatsApp') }}" aria-label="{{ __('WhatsApp') }} {{ $r->name }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>@endif
+                            @if ($wa)<a href="{{ $wa }}" target="_blank" rel="noopener" class="act-btn act-wa" title="{{ $debtors ? __('Send a reminder on WhatsApp') : __('WhatsApp') }}" aria-label="{{ __('WhatsApp') }} {{ $r->name }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>@endif
                         </td>
                     </tr>
                 @empty

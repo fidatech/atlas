@@ -145,16 +145,16 @@
                                     <td class="text-end num font-extrabold text-debit">@if (! $isCr){{ money($s['amount']) }} <span class="text-[11px]">{{ $s['currency'] }}</span>@endif</td>
                                 @endif
                                 <td class="text-muted text-[12.5px] whitespace-nowrap">{{ $tx->creator?->name }}</td>
-                                <td class="print:hidden"><div class="flex justify-end gap-0.5 -my-1.5">
-                                    @if (! $voided && \App\Support\WhatsApp::accountOf($tx))
-                                        <a href="{{ route('tx.whatsapp', $tx) }}" target="_blank" rel="noopener" class="act-btn text-credit hover:bg-credit-soft" title="{{ __('Send on WhatsApp') }}" aria-label="{{ __('Send on WhatsApp') }} #{{ $tx->number }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>
+                                <td class="print:hidden"><div class="flex justify-end gap-1 -my-1.5">
+                                    @if (! $voided && \App\Support\WhatsApp::partyOf($tx))
+                                        <x-wa-button :tx="$tx" :number="$tx->number" :has="(bool) \App\Support\WhatsApp::accountOf($tx)" class="act-btn hover:bg-credit-soft" />
                                     @endif
-                                    <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn hover:text-brand hover:bg-brand-soft" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
+                                    <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn act-print" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
                                     @can('transactions.void')
                                         @if (! $voided)
-                                            <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn hover:text-debit hover:bg-debit-soft" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
+                                            <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn act-del" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
                                         @elseif (! str_starts_with((string) $tx->void_reason, 'edited'))
-                                            <button type="button" wire:click="restore({{ $tx->id }})" class="act-btn hover:text-credit hover:bg-credit-soft" title="{{ __('Restore') }}" aria-label="{{ __('Restore') }} #{{ $tx->number }}">{!! icon('undo', 'w-4 h-4') !!}</button>
+                                            <button type="button" wire:click="restore({{ $tx->id }})" class="act-btn act-undo" title="{{ __('Restore') }}" aria-label="{{ __('Restore') }} #{{ $tx->number }}">{!! icon('undo', 'w-4 h-4') !!}</button>
                                         @endif
                                     @endcan
                                 </div></td>
@@ -168,15 +168,15 @@
                     <div class="flex items-stretch" wire:key="txm-{{ $tx->id }}">
                         <div class="flex-1 min-w-0"><x-tx-row :tx="$tx" :show-date="true" /></div>
                         <div class="flex items-center gap-0.5 pe-2 border-b border-divider">
-                            @if ($tx->status === 'posted' && \App\Support\WhatsApp::accountOf($tx))
-                                <a href="{{ route('tx.whatsapp', $tx) }}" target="_blank" rel="noopener" class="act-btn text-credit" aria-label="{{ __('Send on WhatsApp') }} #{{ $tx->number }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>
+                            @if ($tx->status === 'posted' && \App\Support\WhatsApp::partyOf($tx))
+                                <x-wa-button :tx="$tx" :number="$tx->number" :has="(bool) \App\Support\WhatsApp::accountOf($tx)" class="act-btn" />
                             @endif
-                            <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
+                            <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn act-print" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
                             @can('transactions.void')
                                 @if ($tx->status === 'posted')
-                                    <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
+                                    <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn act-del" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
                                 @elseif (! str_starts_with((string) $tx->void_reason, 'edited'))
-                                    <button type="button" wire:click="restore({{ $tx->id }})" class="act-btn" aria-label="{{ __('Restore') }} #{{ $tx->number }}">{!! icon('undo', 'w-4 h-4') !!}</button>
+                                    <button type="button" wire:click="restore({{ $tx->id }})" class="act-btn act-undo" aria-label="{{ __('Restore') }} #{{ $tx->number }}">{!! icon('undo', 'w-4 h-4') !!}</button>
                                 @endif
                             @endcan
                         </div>

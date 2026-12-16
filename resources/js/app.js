@@ -5,6 +5,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
+// Select2 for every drop-down: loaded after the page is up, so the first screen does not wait for it
+import('./select2.js').catch(() => {});
+
 const setOnline = () => document.documentElement.toggleAttribute('data-offline', !navigator.onLine);
 addEventListener('online', setOnline);
 addEventListener('offline', setOnline);
@@ -12,6 +15,25 @@ setOnline();
 
 document.addEventListener('click', (e) => {
     if (e.target.closest('[data-print]')) { e.preventDefault(); window.print(); }
+});
+
+// A WhatsApp button of an account without a number: the message is copied, to be pasted and sent by hand.
+const toast = (message) => window.dispatchEvent(new CustomEvent('toast', { detail: { message } }));
+document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-wa="copy"]');
+    if (!a) return;
+    e.preventDefault();
+    const text = fetch(a.href + (a.href.includes('?') ? '&' : '?') + 'text=1', { headers: { Accept: 'text/plain' }, credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+    const done = () => toast(a.dataset.copied || 'Copied');
+    const byHand = () => window.open(a.href, '_blank', 'noopener');     // the plain text, to copy from
+    try {
+        if (window.ClipboardItem && navigator.clipboard?.write) {
+            // Safari only lets the page copy if the copy starts inside the click: the text may arrive later
+            navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((t) => new Blob([t], { type: 'text/plain' })) })]).then(done, () => text.then((t) => navigator.clipboard.writeText(t)).then(done, byHand));
+        } else if (navigator.clipboard?.writeText) {
+            text.then((t) => navigator.clipboard.writeText(t)).then(done, byHand);
+        } else { byHand(); }
+    } catch (err) { byHand(); }
 });
 
 // "12,500.5" → "12500.5"; also accepts Persian/Arabic digits typed on phone keyboards.

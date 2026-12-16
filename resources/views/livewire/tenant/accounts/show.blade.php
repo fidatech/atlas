@@ -1,6 +1,7 @@
 @php
     $cur = $currencies[$currency] ?? null;
     $wa = preg_replace('/\D+/', '', (string) ($account->whatsapp ?: $account->phone));
+    $party = ! $account->is_system && in_array($account->type, ['customer', 'saraf', 'bank'], true);
     $canVoid = auth()->user()->can('transactions.void');
     $canEdit = auth()->user()->can('transactions.edit');
 @endphp
@@ -116,7 +117,7 @@
                                 <div class="text-[11.5px] text-muted num">#{{ $l->number }} · {{ substr($l->posted_at, 11, 5) }} · {{ __('tx.'.$l->type) }}@if ($creators[$l->transaction_id] ?? null) · {{ $creators[$l->transaction_id] }}@endif</div>
                                 <div x-cloak x-show="menu" class="flex flex-wrap gap-2 mt-2">
                                     <a href="{{ route('tx.slip', ['transaction' => $l->transaction_id, 'print' => 1]) }}" target="_blank" rel="noopener" class="btn-ghost btn-sm h-8">{!! icon('print', 'w-4 h-4') !!} {{ __('Slip') }}</a>
-                                    @if ($wa)<a href="{{ route('tx.whatsapp', $l->transaction_id) }}" target="_blank" rel="noopener" class="btn-soft btn-sm h-8">{!! icon('whatsapp', 'w-4 h-4') !!}</a>@endif
+                                    @if ($party)<x-wa-button :tx="$l->transaction_id" :has="(bool) $wa" class="btn-soft btn-sm h-8" />@endif
                                     @if ($canEdit && in_array($l->type, ['deposit', 'withdrawal'], true))
                                         <a href="{{ route('entries.create', ['edit' => $l->transaction_id]) }}" wire:navigate class="btn-ghost btn-sm h-8">{!! icon('edit', 'w-4 h-4') !!} {{ __('Edit') }}</a>
                                     @endif
@@ -164,14 +165,14 @@
                         <td class="text-end num font-bold text-debit whitespace-nowrap">@if (bccomp((string) $l->debit, '0', 4) > 0){{ money($l->debit) }} <span class="text-[11px]">{{ $code }}</span>@endif</td>
                         <td class="text-end"><x-amount :value="$l->balance" :arrow="false" :currency="$code" /></td>
                         <td class="print:hidden">
-                            <div class="flex gap-0.5 justify-end">
-                                @if ($wa)<a href="{{ route('tx.whatsapp', $l->transaction_id) }}" target="_blank" rel="noopener" class="act-btn w-8 h-8 text-credit hover:bg-credit-soft" title="{{ __('Send on WhatsApp') }}" aria-label="{{ __('Send on WhatsApp') }} #{{ $l->number }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>@endif
-                                <a href="{{ route('tx.slip', ['transaction' => $l->transaction_id, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn w-8 h-8 hover:bg-brand-soft hover:text-brand" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $l->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
+                            <div class="flex gap-1 justify-end">
+                                @if ($party)<x-wa-button :tx="$l->transaction_id" :number="$l->number" :has="(bool) $wa" class="act-btn w-8 h-8 hover:bg-credit-soft" />@endif
+                                <a href="{{ route('tx.slip', ['transaction' => $l->transaction_id, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn w-8 h-8 act-print" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $l->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
                                 @if ($canEdit && in_array($l->type, ['deposit', 'withdrawal'], true))
-                                    <a href="{{ route('entries.create', ['edit' => $l->transaction_id]) }}" wire:navigate class="w-8 h-8 rounded-lg hover:bg-chip flex items-center justify-center text-muted" title="{{ __('Edit') }}">{!! icon('edit', 'w-4 h-4') !!}</a>
+                                    <a href="{{ route('entries.create', ['edit' => $l->transaction_id]) }}" wire:navigate class="act-btn w-8 h-8 rounded-lg flex items-center justify-center act-edit" title="{{ __('Edit') }}">{!! icon('edit', 'w-4 h-4') !!}</a>
                                 @endif
                                 @if ($canVoid)
-                                    <button type="button" @click="confirmVoid = {{ $l->transaction_id }}; reason = ''" class="w-8 h-8 rounded-lg hover:bg-debit-soft flex items-center justify-center text-debit" title="{{ __('Delete') }}">{!! icon('trash', 'w-4 h-4') !!}</button>
+                                    <button type="button" @click="confirmVoid = {{ $l->transaction_id }}; reason = ''" class="act-btn w-8 h-8 rounded-lg flex items-center justify-center act-del" title="{{ __('Delete') }}">{!! icon('trash', 'w-4 h-4') !!}</button>
                                 @endif
                             </div>
                         </td>

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Account;
 use App\Models\Currency;
+use App\Models\Setting;
 use App\Models\Transaction;
 
 /** WhatsApp links (wa.me) and the messages sent to customers. */
@@ -31,35 +32,67 @@ class WhatsApp
         return $n ? 'https://wa.me/'.$n.($text !== '' ? '?text='.rawurlencode($text) : '') : null;
     }
 
-    /** The customer a transaction can be told about: the main account, if it is a person with a number. */
-    public static function accountOf(Transaction $tx): ?Account
+    /** The customer, saraf or bank a transaction can be told about (whether or not a number is saved). */
+    public static function partyOf(Transaction $tx): ?Account
     {
         $a = $tx->summary()['account'];
 
-        return $a && ! $a->is_system && in_array($a->type, ['customer', 'saraf', 'bank'], true) && self::number($a->whatsapp ?: $a->phone) ? $a : null;
+        return $a && ! $a->is_system && in_array($a->type, ['customer', 'saraf', 'bank'], true) ? $a : null;
     }
 
-    /** "Dear X, credit of 1,000 USD … your balance is …" in the language of the system. */
+    /** The same, but only when the account has a number the message can be sent to. */
+    public static function accountOf(Transaction $tx): ?Account
+    {
+        $a = self::partyOf($tx);
+
+        return $a && self::number($a->whatsapp ?: $a->phone) ? $a : null;
+    }
+
+    /**
+     * The message for a credit or a debit, in the form the older Fida Sarafi systems sent it: company, code and name,
+     * what happened and how much, the date, the balance after it, a thank-you with the company's contacts, and the
+     * request to check the balance. Labels are in the language of the system; *stars* are WhatsApp bold.
+     */
     public static function transactionText(Transaction $tx): string
     {
         $s = $tx->summary();
         $a = $s['account'];
-        $company = setting('company_name', tenant('name'));
-        $lines = [$company, __('Dear :name,', ['name' => $a?->name])];
+        $credit = $s['side'] === 'credit';
+        $lines = ['*'.setting('company_name', tenant('name')).'*', ''];
+        if ($a) {
+            $lines[] = '🔖 *'.__('Code').':* '.$a->number;
+            $lines[] = '👤 *'.__('Name').':* '.$a->name;
+        }
         if ($s['pair']) {
-            $lines[] = __('Exchange').': '.money($s['pair']['in']).' '.$s['pair']['in_currency'].' → '.money($s['pair']['out']).' '.$s['pair']['out_currency'];
+            $lines[] = '📄 *'.__('Transaction type').':* 🔁 '.__('Exchange');
+            $lines[] = '💰 *'.__('Amount').':* *'.money($s['pair']['in']).' '.$s['pair']['in_currency'].' → '.money($s['pair']['out']).' '.$s['pair']['out_currency'].'*';
         } else {
-            $lines[] = ($s['side'] === 'credit' ? __('Credit') : __('Debit')).': '.money($s['amount']).' '.$s['currency'];
+            $lines[] = '📄 *'.__('Transaction type').':* '.($credit ? '🟢 '.__('Credit (received)') : '🔴 '.__('Debit (paid)'));
+            $lines[] = '💰 *'.__('Amount').':* '.($credit ? '+' : '-').'*'.money($s['amount']).' '.$s['currency'].'*';
         }
-        $lines[] = __('Date').': '.$tx->posted_at->cal(true).' · #'.$tx->number;
         if ($tx->description) {
-            $lines[] = __('Description').': '.$tx->description;
+            $lines[] = '📝 *'.__('Description').':* '.$tx->description;
         }
+        $lines[] = '📅 *'.__('Date').':* '.$tx->posted_at->cal(true).' · #'.$tx->number;
         if ($a && ! $s['pair'] && ($cur = Currency::query()->where('code', $s['currency'])->first())) {
             $bal = Lookups::balances($a)[$cur->id] ?? '0';
             $cmp = bccomp($bal, '0', 4);
-            $lines[] = __('Your balance').': '.money(ltrim($bal, '-')).' '.$cur->code.($cmp === 0 ? '' : ' ('.($cmp > 0 ? __('Credit') : __('Debit')).')');
+            $lines[] = '📊 *'.__('Balance').':* *'.money(ltrim($bal, '-')).' '.$cur->code.'*'.($cmp === 0 ? '' : ' ('.($cmp > 0 ? __('Credit') : __('Debit')).')');
         }
+        $lines[] = '';
+        $lines[] = '🙏 '.__('Thank you for choosing us!');
+        $phones = Setting::list('company_phones') ?: array_filter([setting('company_phone')]);
+        if ($phones || setting('company_email')) {
+            $lines[] = __('For more information, contact us:');
+            if (setting('company_email')) {
+                $lines[] = '📧 '.setting('company_email');
+            }
+            foreach ($phones as $phone) {
+                $lines[] = '📞 '.$phone;
+            }
+        }
+        $lines[] = '';
+        $lines[] = '📌 '.__('Dear customer, please check that the balance of your account is correct and confirm it.');
 
         return implode("\n", $lines);
     }

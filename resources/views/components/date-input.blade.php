@@ -9,7 +9,7 @@
 @else
     <div x-data="calDate('{{ $cal }}', $wire.entangle('{{ $model }}'){{ $live ? '.live' : '' }}, {{ $time ? 'true' : 'false' }})" dir="ltr"
          {{ $attributes->merge(['class' => 'inline-flex items-stretch gap-1 max-w-full']) }} role="group" aria-label="{{ __('Date') }}">
-        <select x-model="d" @change="write()" class="select w-[62px]! px-2! num" aria-label="{{ __('Day') }}" @if ($id) id="{{ $id }}" @endif>
+        <select x-model="d" @change="write()" class="select w-[70px]! px-2! num" aria-label="{{ __('Day') }}" @if ($id) id="{{ $id }}" @endif>
             <option value="">{{ __('Day') }}</option>
             <template x-for="n in days" :key="n"><option :value="n" x-text="n" :selected="String(n) === d"></option></template>
         </select>
@@ -17,7 +17,7 @@
             <option value="">{{ __('Month') }}</option>
             @foreach (\App\Support\Cal::months() as $i => $name)<option value="{{ $i + 1 }}">{{ $i + 1 }} · {{ $name }}</option>@endforeach
         </select>
-        <select x-model="y" @change="write()" class="select w-[82px]! px-2! num" aria-label="{{ __('Year') }}">
+        <select x-model="y" @change="write()" class="select w-[88px]! px-2! num" aria-label="{{ __('Year') }}">
             <option value="">{{ __('Year') }}</option>
             @for ($yy = $cy + 1; $yy >= $cy - 12; $yy--)<option value="{{ $yy }}">{{ $yy }}</option>@endfor
         </select>
