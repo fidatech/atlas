@@ -118,6 +118,7 @@
                         @endforeach
                     </div>
                 </div>
+                <livewire:tenant.rates />
                 @php $calNow = \App\Support\Cal::current(); $calNames = ['gregorian' => __('Gregorian'), 'shamsi' => __('Hijri Shamsi'), 'qamari' => __('Hijri Qamari')]; @endphp
                 <div class="relative hidden sm:block" x-data="{ open: false }" @click.outside="open = false">
                     <button type="button" @click="open = !open" class="h-10 px-2.5 rounded-[10px] bg-page hover:bg-brand-soft hover:text-brand flex items-center gap-1.5 text-[12.5px] font-bold" title="{{ __('Calendar') }}" :aria-expanded="open">

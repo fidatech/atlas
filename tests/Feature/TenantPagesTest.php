@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Livewire\Tenant\Accounts\Form;
 use App\Livewire\Tenant\Dashboard;
 use App\Livewire\Tenant\Journal;
+use App\Livewire\Tenant\Rates;
 use App\Livewire\Tenant\Settings\Company;
 use App\Models\Account;
 use App\Models\Currency;
+use App\Models\ExchangeRate;
 use App\Models\Setting;
 use App\Models\Subscription;
 use App\Models\Transaction;
@@ -136,6 +138,35 @@ class TenantPagesTest extends TestCase
                 ->set('from', now()->subDays(400)->toDateString())
                 ->assertSet('period', 'custom')
                 ->assertViewHas('days', fn ($d) => count($d) <= 94);
+        });
+    }
+
+    public function test_rates_dialog_in_the_top_bar_saves_changed_rates(): void
+    {
+        $this->as('owner@test.af')->get($this->base.'/')->assertOk()->assertSee(__('Rates'));
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $afn = Currency::where('code', 'AFN')->first();
+            $before = ExchangeRate::count();
+
+            Livewire::test(Rates::class)
+                ->assertDontSee(__('Quick conversion'))
+                ->call('show')
+                ->assertSet('open', true)
+                ->assertSee(__('Quick conversion'))
+                ->set('rates.'.$afn->id, '0')
+                ->call('save')
+                ->assertHasErrors('rates.'.$afn->id)
+                ->set('rates.'.$afn->id, '71.25')
+                ->call('save')
+                ->assertHasNoErrors()
+                ->assertSet('open', false);
+
+            $this->assertSame('71.25000000', (string) $afn->fresh()->rate_to_usd);
+            $this->assertSame($before + 1, ExchangeRate::count());   // only the changed currency gets a history line
+
+            $this->actingAs(User::where('email', 'cashier@test.af')->first());
+            Livewire::test(Rates::class)->call('show')->assertSee('71.25')->call('save')->assertForbidden();
         });
     }
 
