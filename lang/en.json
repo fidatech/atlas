@@ -53,7 +53,7 @@
     "backup.safety": "Before a restore",
     "hawala.cancelled": "Cancelled",
     "hawala.paid": "Paid",
-    "hawala.pending": "Waiting",
+    "hawala.pending": "Pending",
     "import.checked": "Checked, waiting for confirmation",
     "import.failed": "Failed — nothing was changed",
     "import.importing": "Importing",

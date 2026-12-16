@@ -79,7 +79,7 @@ class Create extends Component
         Lookups::forgetCounters();
         session()->flash('ok', __('Hawala saved.'));
 
-        return $this->redirectRoute('hawalas.index', ['tab' => $this->direction], navigate: true);
+        return $this->redirectRoute('hawalas.index', ['tab' => $this->direction === 'out' ? 'out' : 'pending'], navigate: true);
     }
 
     public function render()

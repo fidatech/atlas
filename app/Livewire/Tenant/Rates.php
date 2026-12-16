@@ -20,8 +20,8 @@ class Rates extends Component
     public function show(): void
     {
         $this->resetErrorBag();
-        $this->rates = Currency::query()->where('is_active', true)->where('is_base', false)->pluck('rate_to_usd', 'id')
-            ->map(fn ($r) => self::plain((string) $r))->all();
+        // the boxes start empty: only a rate that is typed is a new price
+        $this->rates = Currency::query()->where('is_active', true)->where('is_base', false)->pluck('id')->mapWithKeys(fn ($id) => [$id => ''])->all();
         $this->open = true;
     }
 
@@ -32,7 +32,10 @@ class Rates extends Component
         $currencies = Currency::query()->where('is_active', true)->where('is_base', false)->get()->keyBy('id');
         $new = [];
         foreach ($currencies as $id => $c) {
-            $rate = parse_amount($this->rates[$id] ?? '');
+            if (trim((string) ($this->rates[$id] ?? '')) === '') {
+                continue;
+            }
+            $rate = parse_amount($this->rates[$id]);
             if ($rate === '' || bccomp($rate, '0', 8) <= 0) {
                 $this->addError('rates.'.$id, __('Enter a rate greater than zero.'));
 
@@ -56,6 +59,19 @@ class Rates extends Component
         if ($new) {
             $this->redirect(request()->header('Referer') ?: route('dashboard'), navigate: true); // figures on the page use the new rates
         }
+    }
+
+    /** The other way round: how many dollars one unit is worth, to five significant digits. */
+    public static function inverse(string $rate): string
+    {
+        $r = (float) $rate;
+        if ($r <= 0) {
+            return '0';
+        }
+        $v = 1 / $r;
+        $decimals = max(2, 4 - (int) floor(log10($v)));
+
+        return self::plain(number_format($v, min(8, $decimals), '.', ''));
     }
 
     public static function plain(string $rate): string

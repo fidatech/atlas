@@ -304,9 +304,6 @@ class DemoData extends Command
                         'receiver_name' => $this->name(), 'receiver_phone' => $this->phone(), 'origin' => 'کابل', 'destination' => $this->pick(self::CITIES),
                     ], $at);
                     $funding === 'cash' && $this->cashMove($hc, bcadd($ha, $comm, 4));
-                    if ($day->lt($this->now->copy()->subDays(2)) || mt_rand(1, 3) === 1) {
-                        $this->payHawala($p, $out, $at->copy()->addHours(mt_rand(2, 30))); // the partner paid it out at the other end
-                    }
                     $count['hawalas']++;
                 } else {                              // incoming hawala, paid out the same day or waiting
                     $hc = mt_rand(1, 100) <= 70 ? 'USD' : 'PKR';
