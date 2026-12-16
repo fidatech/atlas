@@ -22,7 +22,7 @@ jobs:
 
     services:
       mariadb:
-        image: mariadb:11.4
+        image: public.ecr.aws/docker/library/mariadb:11.4   # same official image; Docker Hub refused pulls from the runners
         env:
           MARIADB_ROOT_PASSWORD: root
           MARIADB_DATABASE: atlas_central
