@@ -8,6 +8,7 @@ use App\Models\Exchange;
 use App\Models\Hawala;
 use App\Models\Transaction;
 use App\Notifications\LedgerActivity;
+use App\Support\Lookups;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -280,49 +281,109 @@ class Posting
         return $this->announce($tx, 'created');
     }
 
+    /**
+     * Delete a transaction: every line of it leaves the balances at once (both sides of an entry, all four of an
+     * exchange), and what it belongs to follows: its exchange is voided, a sent hawala is cancelled, a paid
+     * incoming hawala goes back to waiting.
+     */
     public function void(Transaction $tx, ?string $reason = null): void
     {
-        $this->ledger->void($tx, auth()->id(), $reason);
-        if ($tx->reference_type === Exchange::class) {
-            Exchange::query()->whereKey($tx->reference_id)->update(['status' => 'voided']);
-        }
+        DB::transaction(function () use ($tx, $reason) {
+            $this->ledger->void($tx, auth()->id(), $reason);
+            if ($tx->reference_type === Exchange::class) {
+                Exchange::query()->whereKey($tx->reference_id)->update(['status' => 'voided']);
+            }
+            if ($tx->reference_type === Hawala::class && ($h = Hawala::query()->find($tx->reference_id))) {
+                $h->forceFill($tx->type === 'hawala_out' ? ['status' => 'cancelled'] : ['status' => 'pending', 'paid_at' => null, 'paid_by' => null])->save();
+                Lookups::forgetCounters();
+            }
+        });
         $this->announce($tx->fresh(), 'voided');
     }
 
     public function restore(Transaction $tx): void
     {
-        $this->ledger->restore($tx);
-        if ($tx->reference_type === Exchange::class) {
-            Exchange::query()->whereKey($tx->reference_id)->update(['status' => 'posted']);
-        }
+        DB::transaction(function () use ($tx) {
+            $this->ledger->restore($tx);
+            if ($tx->reference_type === Exchange::class) {
+                Exchange::query()->whereKey($tx->reference_id)->update(['status' => 'posted']);
+            }
+            if ($tx->reference_type === Hawala::class && ($h = Hawala::query()->find($tx->reference_id))) {
+                $h->forceFill(['status' => 'paid', 'paid_at' => $h->paid_at ?? now(), 'paid_by' => $h->paid_by ?? auth()->id()])->save();
+                Lookups::forgetCounters();
+            }
+        });
         $this->announce($tx->fresh(), 'restored');
     }
 
-    /** Editing a simple entry: the old one is voided and a corrected one posted in its place. */
-    public function editEntry(Transaction $old, Account $account, Currency $currency, string $amount, string $side, bool $cash, ?string $description, mixed $postedAt): Transaction
+    /**
+     * Change a saved transaction: the old one is voided and the corrected one posted in the same step, so every
+     * line and balance moves together; the old one keeps a pointer to its replacement (the Updated entries report).
+     *
+     * @param  callable():Transaction  $post  posts the corrected transaction
+     */
+    private function replace(Transaction $old, callable $post): Transaction
     {
-        return DB::transaction(function () use ($old, $account, $currency, $amount, $side, $cash, $description, $postedAt) {
+        return DB::transaction(function () use ($old, $post) {
             $this->ledger->void($old, auth()->id(), 'edited');
-            $new = $this->ledger->post([
-                'type' => $side === 'credit' ? 'deposit' : 'withdrawal',
-                'posted_at' => $postedAt,
-                'description' => $description,
-            ], [
-                ['account_id' => $account->id, 'currency_id' => $currency->id, $side => $amount, 'rate_to_usd' => $currency->rate_to_usd],
-                ['account_id' => ($cash ? Account::system(Account::CASH) : Account::system(Account::LEGACY_CLEARING))->id, 'currency_id' => $currency->id, ($side === 'credit' ? 'debit' : 'credit') => $amount, 'rate_to_usd' => $currency->rate_to_usd],
-            ]);
+            $new = $post();
             $new->forceFill(['updated_by' => auth()->id()])->save();
             $old->forceFill(['void_reason' => 'edited → #'.$new->number])->save();
-            activity('ledger')->performedOn($new)->withProperties(['replaces' => $old->number])->log('edited');
 
             return $this->announce($new, 'edited', $old);
         });
+    }
+
+    public function editTransfer(Transaction $old, Account $from, Account $to, Currency $currency, string $amount, ?string $description, mixed $postedAt): Transaction
+    {
+        $this->positive($amount);
+        if ($from->is($to)) {
+            throw new InvalidArgumentException(__('Choose two different accounts.'));
+        }
+
+        return $this->replace($old, fn () => $this->ledger->post(['type' => 'transfer', 'posted_at' => $postedAt, 'description' => $description], [
+            ['account_id' => $from->id, 'currency_id' => $currency->id, 'debit' => $amount, 'rate_to_usd' => $currency->rate_to_usd],
+            ['account_id' => $to->id, 'currency_id' => $currency->id, 'credit' => $amount, 'rate_to_usd' => $currency->rate_to_usd],
+        ]));
+    }
+
+    public function editExpense(Transaction $old, Account $expenseAccount, Currency $currency, string $amount, ?string $description, mixed $postedAt): Transaction
+    {
+        $this->positive($amount);
+        if ($expenseAccount->type !== 'expense') {
+            throw new InvalidArgumentException(__('Choose an expense account.'));
+        }
+
+        return $this->replace($old, fn () => $this->ledger->post(['type' => 'expense', 'posted_at' => $postedAt, 'description' => $description], [
+            ['account_id' => $expenseAccount->id, 'currency_id' => $currency->id, 'debit' => $amount, 'rate_to_usd' => $currency->rate_to_usd],
+            ['account_id' => Account::system(Account::CASH)->id, 'currency_id' => $currency->id, 'credit' => $amount, 'rate_to_usd' => $currency->rate_to_usd],
+        ]));
+    }
+
+    public function editEntry(Transaction $old, Account $account, Currency $currency, string $amount, string $side, bool $cash, ?string $description, mixed $postedAt): Transaction
+    {
+        $this->positive($amount);
+
+        return $this->replace($old, fn () => $this->ledger->post([
+            'type' => $side === 'credit' ? 'deposit' : 'withdrawal',
+            'posted_at' => $postedAt,
+            'description' => $description,
+        ], [
+            ['account_id' => $account->id, 'currency_id' => $currency->id, $side => $amount, 'rate_to_usd' => $currency->rate_to_usd],
+            ['account_id' => ($cash ? Account::system(Account::CASH) : Account::system(Account::LEGACY_CLEARING))->id, 'currency_id' => $currency->id, ($side === 'credit' ? 'debit' : 'credit') => $amount, 'rate_to_usd' => $currency->rate_to_usd],
+        ]));
     }
 
     private function announce(Transaction $tx, string $event, ?Transaction $replaces = null): Transaction
     {
         $line = $tx->lines()->with('account:id,name,number,is_system', 'currency:id,code')->get()
             ->first(fn ($l) => ! $l->account->is_system) ?? $tx->lines()->with('account', 'currency')->first();
+
+        $amount = $line ? (bccomp((string) $line->credit, '0', 4) > 0 ? (string) $line->credit : (string) $line->debit) : null;
+        activity('ledger')->performedOn($tx)->withProperties(array_filter([
+            'number' => $tx->number, 'type' => $tx->type, 'account' => $line?->account?->name, 'amount' => $amount, 'currency' => $line?->currency?->code,
+            'side' => $line && bccomp((string) $line->credit, '0', 4) > 0 ? 'credit' : 'debit', 'replaces' => $replaces?->number, 'reason' => $event === 'voided' ? $tx->void_reason : null,
+        ], fn ($v) => $v !== null && $v !== ''))->log($event);
 
         LedgerActivity::dispatchFor($event, [
             'number' => $tx->number,

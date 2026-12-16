@@ -3,6 +3,7 @@
 namespace App\Livewire\Tenant\Entries;
 
 use App\Models\Transaction;
+use App\Services\Ledger\Posting;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -19,6 +20,15 @@ class Create extends Component
     public function saved(?array $last = null): void
     {
         $this->last = $last;
+    }
+
+    public function void(int $id, Posting $posting): void
+    {
+        abort_unless(auth()->user()->can('transactions.void'), 403);
+        $tx = Transaction::query()->findOrFail($id);
+        $posting->void($tx, 'deleted from transactions');
+        $this->last = null;
+        $this->dispatch('toast', message: __('Transaction #:n deleted.', ['n' => $tx->number]));
     }
 
     public function render()

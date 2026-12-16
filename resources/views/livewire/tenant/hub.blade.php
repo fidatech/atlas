@@ -20,7 +20,7 @@
             <div class="grid grid-cols-2 {{ count($group['items']) % 4 === 0 ? 'xl:grid-cols-4' : 'lg:grid-cols-3' }} gap-2.5 lg:gap-4">
                 @foreach ($group['items'] as $item)
                     @php $fig = $item['figure'] ? ($figures[$item['figure']] ?? null) : null; @endphp
-                    <a href="{{ route($item['route'], $item['params'] ?? []) }}" wire:navigate data-hit data-find="{{ mb_strtolower($item['label'].' '.$item['text']) }}" class="hub-tile group"
+                    <a href="{{ route($item['route'], $item['params'] ?? []) }}" @if (empty($item['download'])) wire:navigate @else data-download @endif data-hit data-find="{{ mb_strtolower($item['label'].' '.$item['text']) }}" class="hub-tile group"
                        style="--t: {{ $toneColor[$item['tone']] ?? $toneColor['brand'] }}"
                        x-bind:hidden="!!q.trim() && !$el.dataset.find.includes(q.trim().toLowerCase())">
                         <span class="flex items-start justify-between gap-2">
@@ -35,7 +35,7 @@
                         <span class="block mt-3 font-extrabold text-[14.5px] lg:text-[15.5px] leading-snug">{{ $item['label'] }}</span>
                         <span class="block mt-1 text-[12.5px] text-muted leading-snug line-clamp-2 max-sm:hidden">{{ $item['text'] }}</span>
                         <span class="hub-tile-foot">
-                            <span>{{ __('Open') }}</span>
+                            <span>{{ empty($item['download']) ? __('Open') : __('Download') }}</span>
                             <span class="hub-tile-arrow">{!! icon('back', 'w-3.5 h-3.5 rtl:rotate-180') !!}</span>
                         </span>
                     </a>

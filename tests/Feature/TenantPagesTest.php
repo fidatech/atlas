@@ -12,6 +12,7 @@ use App\Livewire\Tenant\Expenses;
 use App\Livewire\Tenant\Hawalas\Index;
 use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Rates;
+use App\Livewire\Tenant\Reports\Changes;
 use App\Livewire\Tenant\Reports\ClosingBalances;
 use App\Livewire\Tenant\Reports\Movement;
 use App\Livewire\Tenant\Reports\UsdBalances;
@@ -19,6 +20,7 @@ use App\Livewire\Tenant\Settings\Company;
 use App\Models\Account;
 use App\Models\ClosingBalance;
 use App\Models\Currency;
+use App\Models\Exchange;
 use App\Models\ExchangeRate;
 use App\Models\Setting;
 use App\Models\Subscription;
@@ -32,6 +34,7 @@ use App\Support\Lookups;
 use App\Support\WhatsApp;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Feature\Concerns\UsesClient;
@@ -548,14 +551,14 @@ class TenantPagesTest extends TestCase
         $this->as('owner@test.af');
         Cal::forget();
         $today = now();
-        $this->get($this->base.'/journal')->assertOk()->assertSee($today->format('Y-m-d'))->assertSee('type="date"', false);
+        $this->get($this->base.'/journal')->assertOk()->assertSee($today->format('Y-m-d'))->assertSee("dateRange('gregorian'", false);
         $this->get($this->base.'/calendar/shamsi')->assertRedirect();
         $this->get($this->base.'/calendar/martian')->assertNotFound();
         Cal::forget();
         auth()->forgetGuards();
         $this->as('owner@test.af');
         $shamsi = Cal::format($today, false, 'shamsi');
-        $this->get($this->base.'/journal')->assertOk()->assertSee($shamsi)->assertSee('calDate(', false)->assertDontSee('type="date"', false);
+        $this->get($this->base.'/journal')->assertOk()->assertSee($shamsi)->assertSee("dateRange('shamsi'", false)->assertDontSee('type="date"', false);
         $this->get($this->base.'/entry?side=credit')->assertOk()->assertSee('calDate(', false);
         Cal::forget();
     }
@@ -629,5 +632,108 @@ class TenantPagesTest extends TestCase
             $this->assertSame([512, 341], [$w, $h]);
         });
         $this->get($this->base.'/brand/logo.png')->assertOk()->assertHeader('Content-Type', 'image/png');
+    }
+
+    public function test_deleted_and_updated_entries_have_reports_and_an_audit_log(): void
+    {
+        [$txId, $exId] = $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $p = app(Posting::class);
+            $usd = Currency::where('code', 'USD')->first();
+            $a = Account::where('name', 'Kamal')->first();
+            $tx = $p->entry($a, $usd, '33', 'debit', true, 'wrong-amount-line');
+            $p->editEntry($tx, $a, $usd, '35', 'debit', true, 'right-amount-line', now());
+            $gone = $p->entry($a, $usd, '7', 'credit', true, 'mistake-line');
+            $p->void($gone, 'typed twice');
+            // deleting the transaction of an exchange takes the exchange with it
+            $ex = DB::table('exchanges')->first();
+            $p->void(Transaction::query()->where('reference_type', Exchange::class)->where('reference_id', $ex->id)->firstOrFail(), 'bad rate');
+
+            return [$gone->id, $ex->id];
+        });
+        $this->client->run(fn () => $this->assertSame('voided', (string) DB::table('exchanges')->where('id', $exId)->value('status')));
+        auth()->forgetGuards();
+        $this->as('owner@test.af');
+        $this->get($this->base.'/reports/deleted')->assertOk()->assertSee('mistake-line')->assertSee('typed twice')->assertDontSee('wrong-amount-line');
+        $this->get($this->base.'/reports/updated')->assertOk()->assertSee('wrong-amount-line')->assertSee('right-amount-line')->assertDontSee('mistake-line');
+        $this->get($this->base.'/settings/activity')->assertOk()->assertSee(__('Audit log'))->assertSee(__('log.voided'))->assertSee('Kamal');
+        $this->get($this->base.'/reports')->assertOk()->assertSee(__('Deleted entries'))->assertSee(__('Updated entries'));
+
+        // put the deleted entry back from the report
+        Livewire::test(Changes::class, ['kind' => 'deleted'])->call('restore', $txId);
+        $this->client->run(fn () => $this->assertSame(Transaction::POSTED, Transaction::find($txId)->status));
+    }
+
+    public function test_accounts_show_a_column_per_currency_and_can_be_deleted_safely(): void
+    {
+        $ids = $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $empty = Account::create(['number' => 30, 'type' => 'customer', 'name' => 'Unused-Person']);
+            $settled = Account::create(['number' => 31, 'type' => 'customer', 'name' => 'Settled-Person']);
+            $p = app(Posting::class);
+            $usd = Currency::where('code', 'USD')->first();
+            $p->entry($settled, $usd, '20', 'credit', true, 'in');
+            $p->entry($settled, $usd, '20', 'debit', true, 'out');
+
+            return ['empty' => $empty->id, 'settled' => $settled->id, 'kamal' => Account::where('name', 'Kamal')->value('id'), 'cash' => Account::system(Account::CASH)->id, 'walk' => Account::system(Account::WALK_IN)->id];
+        });
+        auth()->forgetGuards();
+        $this->as('owner@test.af');
+        $this->get($this->base.'/accounts')->assertOk()->assertSee('Kamal')->assertSee('act-del', false)->assertSee('>USD</th>', false)->assertSee('>AFN</th>', false);
+
+        $c = Livewire::test(\App\Livewire\Tenant\Accounts\Index::class);
+        foreach (['cash', 'walk', 'kamal', 'settled', 'empty'] as $k) {
+            $c->call('delete', $ids[$k]);
+        }
+        $this->client->run(function () use ($ids) {
+            $this->assertNotNull(Account::find($ids['cash']));
+            $this->assertNotNull(Account::find($ids['walk']));
+            $this->assertTrue((bool) Account::find($ids['kamal'])->is_active);      // has a balance: refused
+            $this->assertFalse((bool) Account::find($ids['settled'])->is_active);   // history, zero balance: closed
+            $this->assertNull(Account::find($ids['empty']));                        // never used: removed
+        });
+    }
+
+    public function test_a_client_downloads_a_backup_of_its_own_database_only(): void
+    {
+        $this->as('owner@test.af');
+        $this->get($this->base.'/administration')->assertOk()->assertSee(__('Download backup'))->assertSee('/backup/download', false);
+        $r = $this->get($this->base.'/backup/download')->assertOk();
+        $file = $r->baseResponse->getFile()->getPathname();
+        $sql = gzdecode(file_get_contents($file));
+        $this->assertStringContainsString('CREATE TABLE `transactions`', $sql);
+        $this->assertStringContainsString('Kamal', $sql);
+        $this->assertStringNotContainsString('CREATE TABLE `tenants`', $sql);
+        @unlink($file);
+    }
+
+    public function test_commissions_have_a_report(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $saraf = Account::create(['number' => 40, 'type' => 'saraf', 'name' => 'Herat-Saraf']);
+            app(Posting::class)->hawalaOut($saraf, Currency::where('code', 'USD')->first(), '1000', '12.5', 'cash', null, ['sender_name' => 'Sender-One', 'receiver_name' => 'Receiver-One']);
+        });
+        auth()->forgetGuards();
+        $this->as('owner@test.af');
+        $this->get($this->base.'/reports/commissions')->assertOk()->assertSee('Herat-Saraf')->assertSee('12.5')->assertSee('Sender-One')->assertSee(__('Commission by saraf'));
+        $this->get($this->base.'/reports/commissions?direction=in')->assertOk()->assertDontSee('Sender-One');
+        $this->get($this->base.'/export/commissions.xlsx')->assertOk();
+        $this->assertStringStartsWith('%PDF', $this->get($this->base.'/export/commissions.pdf')->assertOk()->getContent());
+        $this->get($this->base.'/reports')->assertOk()->assertSee(__('Commissions'));
+    }
+
+    public function test_paid_incoming_hawalas_have_their_own_tab(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $p = app(Posting::class);
+            $h = $p->hawalaIn(Account::system(Account::CASH), Currency::where('code', 'USD')->first(), '80', '0', ['receiver_name' => 'Paid-Receiver']);
+            $p->payHawala($h);
+        });
+        auth()->forgetGuards();
+        $this->as('owner@test.af');
+        // Gul's hawala is still waiting, so only the paid one is listed
+        $this->get($this->base.'/hawalas?tab=in')->assertOk()->assertSee(__('Received hawalas'))->assertSee('Paid-Receiver')->assertDontSee('Gul');
     }
 }

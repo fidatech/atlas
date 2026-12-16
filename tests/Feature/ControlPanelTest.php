@@ -156,4 +156,40 @@ class ControlPanelTest extends TestCase
         $this->get('http://phpunit_cp.localhost'.$path)->assertRedirect('http://phpunit_cp.localhost');
         $this->get('http://phpunit_cp.localhost'.$path)->assertForbidden();
     }
+
+    public function test_admin_wipes_the_data_a_client_entered_while_trying(): void
+    {
+        $this->artisan('atlas:demo', ['tenant' => 'phpunit_cp', '--days' => 3])->assertSuccessful();
+        $before = $this->client->run(fn () => ['users' => User::query()->count(), 'currencies' => DB::table('currencies')->count()]);
+        $this->actingAs($this->owner);
+        $page = Livewire::test(ClientShow::class, ['tenant' => $this->client->fresh()]);
+
+        // a wrong id wipes nothing
+        $page->set('wipeConfirm', 'something-else')->call('wipe')->assertHasErrors('wipeConfirm');
+        $this->client->run(fn () => $this->assertGreaterThan(0, DB::table('transactions')->count()));
+
+        $page->set('wipeConfirm', 'phpunit_cp')->call('wipe')->assertHasNoErrors();
+        $this->client->run(function () use ($before) {
+            foreach (['transactions', 'transaction_lines', 'account_balances', 'exchanges', 'hawalas'] as $t) {
+                $this->assertSame(0, DB::table($t)->count(), $t);
+            }
+            $this->assertGreaterThan(2, Account::query()->where('is_system', false)->count());   // accounts stay unless asked
+            $this->assertSame($before['users'], User::query()->count());
+            $this->assertSame($before['currencies'], DB::table('currencies')->count());
+        });
+        $safety = $this->client->backups()->where('kind', 'safety')->latest('id')->first();
+        $this->assertNotNull($safety);
+        $this->assertFileExists(storage_path('app/backups/'.$safety->file));
+
+        $page->set('wipeConfirm', 'phpunit_cp')->set('wipeAccounts', true)->call('wipe')->assertHasNoErrors();
+        $this->client->run(function () {
+            $this->assertSame(0, Account::query()->where('is_system', false)->count());
+            $this->assertNotNull(Account::system(Account::CASH));
+            $this->assertNotNull(Account::system(Account::WALK_IN));
+        });
+        foreach ($this->client->backups as $b) {
+            @unlink(storage_path('app/backups/'.$b->file));
+            $b->delete();
+        }
+    }
 }

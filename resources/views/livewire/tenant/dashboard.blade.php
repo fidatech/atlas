@@ -62,9 +62,7 @@
             <button type="button" wire:click="custom" class="seg-item" aria-pressed="{{ $period === 'custom' ? 'true' : 'false' }}">{{ __('Custom') }}</button>
         </div>
         @if ($period === 'custom')
-            <div class="flex items-center gap-1.5 flex-wrap" wire:key="custom-dates">
-                <x-date-input model="from" live :clear="false" class="w-auto" /><span class="text-muted" aria-hidden="true">→</span><x-date-input model="to" live :clear="false" class="w-auto" />
-            </div>
+            <div wire:key="custom-dates" class="w-full sm:w-[290px]"><x-date-range from="from" to="to" /></div>
         @endif
         <div class="flex items-center gap-3 ms-auto max-sm:w-full max-sm:justify-between">
             <span class="text-[12.5px] text-muted num" dir="ltr" wire:loading.class="opacity-40">{{ $periodLabel }}</span>

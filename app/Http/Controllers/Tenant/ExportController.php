@@ -8,6 +8,7 @@ use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Reports\Balances;
 use App\Livewire\Tenant\Reports\Cash;
 use App\Livewire\Tenant\Reports\ClosingBalances;
+use App\Livewire\Tenant\Reports\Commissions;
 use App\Livewire\Tenant\Reports\Movement;
 use App\Livewire\Tenant\Reports\Profit;
 use App\Livewire\Tenant\Reports\UsdBalances;
@@ -47,7 +48,7 @@ class ExportController extends Controller
     }
 
     /** One table → PDF or Excel. $cols: [label, align, width%]; numbers in $rows are decimal strings. */
-    private function table(string $format, string $title, array $meta, array $cols, array $rows, ?array $foot, array $numeric, bool $landscape = false, array $tones = [], int $boldLast = 0, ?array $summary = null): Response
+    private function table(string $format, string $title, array $meta, array $cols, array $rows, ?array $foot, array $numeric, bool $landscape = false, array $tones = [], int $boldLast = 0, ?array $summary = null, ?array $bands = null): Response
     {
         $name = $title.' '.now()->cal();
         abort_if($format === 'xlsx' && ! class_exists(\ZipArchive::class), 503, 'zip');
@@ -76,7 +77,7 @@ class ExportController extends Controller
 
         return Pdf::view('exports.table', $this->company() + [
             'title' => $title, 'meta' => $meta, 'cols' => $cols, 'rows' => array_map($fmt, $rows), 'foot' => $foot ? $fmt($foot) : null,
-            'rowTones' => array_map($tone, $rows), 'footTones' => $foot ? $tone($foot) : [], 'tones' => $tones, 'boldLast' => $boldLast, 'summary' => $summary,
+            'rowTones' => array_map($tone, $rows), 'footTones' => $foot ? $tone($foot) : [], 'tones' => $tones, 'boldLast' => $boldLast, 'bands' => $bands, 'summary' => $summary,
         ], $name, 'A4', $landscape ? 'L' : 'P');
     }
 
@@ -269,6 +270,27 @@ class ExportController extends Controller
     }
 
     /** The closing balances saved from the dashboard. */
+    public function commissions(Request $request, string $format): Response
+    {
+        $format = $this->format($format);
+        $f = ['from' => $request->query('from'), 'to' => $request->query('to'), 'currency' => $request->query('c'), 'saraf' => $request->query('saraf'), 'direction' => $request->query('direction')];
+        $sum = Commissions::summary($f);
+        $list = Commissions::filtered($f)->with('partner:id,name', 'currency:id,code')->orderByRaw('COALESCE(paid_at, posted_at) DESC')->limit(5000)->get();
+        $rows = [];
+        foreach ($list as $h) {
+            $rows[] = [($h->paid_at ?? $h->posted_at)->cal(), $h->direction === 'out' ? __('Outgoing') : __('Incoming'), $h->number, $h->partner?->name, trim(($h->sender_name ?: '—').' → '.($h->receiver_name ?: '—')), $h->currency?->code, (string) $h->amount, (string) $h->commission];
+        }
+        foreach ($sum['totals'] as $t) {
+            $rows[] = ['', '', '', __('Total').' '.$t['currency']->code, '', $t['currency']->code, $t['amount'], $t['commission']];
+        }
+        $meta = [__('Period').': '.(! $f['from'] && ! $f['to'] ? __('All dates') : (($f['from'] ? cal_date($f['from']) : '…').' → '.cal_date($f['to'] ?: now()))),
+            __('Hawalas').': '.$sum['count'].' · '.__('All commission in dollars').': '.money($sum['usd'], 2).' USD'];
+
+        return $this->table($format, __('Commissions'), $meta, [
+            [__('Date'), 'l', 11], [__('Hawala'), 'l', 9], [__('No.'), 'l', 8], [__('Saraf'), 'l', 18], [__('Sender').' → '.__('Receiver'), 'l', 22], [__('Currency'), 'l', 8], [__('Amount'), 'r', 12], [__('Commission'), 'r', 12],
+        ], $rows, null, [6, 7], false, [7 => 'credit'], $sum['totals']->count());
+    }
+
     public function closingBalances(Request $request, string $format): Response
     {
         $format = $this->format($format);
@@ -293,8 +315,10 @@ class ExportController extends Controller
         $format = $this->format($format);
         $d = Movement::compute(['from' => $request->query('from'), 'to' => $request->query('to'), 'type' => $request->query('type'), 'currency' => $request->query('c'), 'q' => $request->query('q')]);
         $rows = [];
-        foreach ($d['accounts'] as $a) {
+        $bands = [];   // the rows of one account share a tint, so the accounts stand apart on paper
+        foreach ($d['accounts']->values() as $k => $a) {
             foreach ($a['rows'] as $i => $r) {
+                $bands[] = $k % 2;
                 // on paper the account is named once per block; in Excel on every row, so the sheet can be sorted and filtered
                 $named = $format === 'xlsx' || $i === 0;
                 $rows[] = [$named ? $a['number'] : '', $named ? $a['name'] : '', $named ? __('account.'.$a['type']) : '', $r['currency']->code, $r['credit'], $r['debit'], $r['net'],
@@ -309,7 +333,7 @@ class ExportController extends Controller
 
         return $this->table($format, __('Account movements'), $meta, [
             [__('No.'), 'l', 8], [__('Account'), 'l', 26], [__('Type'), 'l', 9], [__('Currency'), 'l', 8], [__('Credit'), 'r', 13], [__('Debit'), 'r', 13], [__('Difference'), 'r', 13], ['', 'l', 6], [__('Entries'), 'r', 6],
-        ], $rows, null, [4, 5, 6], false, [4 => 'credit', 5 => 'debit', 6 => 'signed', 7 => 'word'], $d['totals']->count());
+        ], $rows, null, [4, 5, 6], false, [4 => 'credit', 5 => 'debit', 6 => 'signed', 7 => 'word'], $d['totals']->count(), null, $bands);
     }
 
     public function cash(Request $request, string $format): Response

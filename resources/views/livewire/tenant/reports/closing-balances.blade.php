@@ -1,8 +1,7 @@
 <div class="space-y-3 lg:space-y-4">
     <section class="card p-3 print:hidden" aria-label="{{ __('Filters') }}">
-        <div class="grid grid-cols-2 lg:grid-cols-[auto_auto_150px_minmax(0,1fr)] gap-2.5 items-end">
-            <div class="max-lg:col-span-2"><span class="field-label">{{ __('From date') }}</span><x-date-input model="from" live class="w-full" /></div>
-            <div class="max-lg:col-span-2"><span class="field-label">{{ __('To date') }}</span><x-date-input model="to" live class="w-full" /></div>
+        <div class="grid grid-cols-2 lg:grid-cols-[290px_150px_minmax(0,1fr)] gap-2.5 items-end">
+            <div class="col-span-2 lg:col-span-1"><span class="field-label">{{ __('Dates') }}</span><x-date-range from="from" to="to" /></div>
             <label><span class="field-label">{{ __('Currency') }}</span>
                 <select wire:model.live="currency" class="select num"><option value="">{{ __('All') }}</option>@foreach ($currencies as $c)<option value="{{ $c->id }}">{{ $c->code }}</option>@endforeach</select></label>
             <div class="flex justify-end"><x-export-menu :pdf="route('export.closing-balances', ['format' => 'pdf'] + $query)" :excel="route('export.closing-balances', ['format' => 'xlsx'] + $query)" /></div>

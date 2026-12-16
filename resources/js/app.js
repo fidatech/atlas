@@ -194,6 +194,45 @@ const Calendars = {
     },
 };
 window.Calendars = Calendars;
+
+// One date in any calendar <-> "YYYY-MM-DD" (always Gregorian underneath)
+const calOf = (cal, iso) => { const [y, m, d] = iso.split('-').map(Number); return cal === 'gregorian' || !Calendars[cal] ? [y, m, d] : Calendars[cal].from(y, m, d); };
+const isoOf = (cal, y, m, d) => { const g = cal === 'gregorian' || !Calendars[cal] ? [y, m, d] : Calendars[cal].to(y, m, d); return g[0] + '-' + String(g[1]).padStart(2, '0') + '-' + String(g[2]).padStart(2, '0'); };
+const isoDate = (date) => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+const monthLength = (cal, y, m) => { for (let d = 31; d > 28; d--) { const b = calOf(cal, isoOf(cal, y, m, d)); if (b[1] === m && b[2] === d) return d; } return 28; };
+
+// The date range picker: one button, a calendar of two months in the user's calendar, and the usual periods.
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('dateRange', (cal, from, to, opts = {}) => ({
+        from, to, open: false, a: '', b: '', hover: '', vy: 0, vm: 0, months: opts.months || [], days: opts.days || [], wide: window.innerWidth >= 768,
+        init() { this.$watch('open', (v) => { if (v) this.start(); }); },
+        start() { this.a = this.from || ''; this.b = this.to || ''; const [y, m] = calOf(cal, this.b || this.a || isoDate(new Date())); this.vy = y; this.vm = m; this.wide = window.innerWidth >= 768; if (this.wide && !(this.a && this.b && this.a.slice(0, 7) === this.b.slice(0, 7))) this.step(-1); if (this.wide && this.a && this.b) { const [ay, am] = calOf(cal, this.a); const [by, bm] = calOf(cal, this.b); if (ay === by && am === bm) { this.vy = ay; this.vm = am; this.step(-1); } } },
+        step(n) { let m = this.vm + n, y = this.vy; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } this.vy = y; this.vm = m; },
+        panes() { const list = [[this.vy, this.vm]]; if (this.wide) { let m = this.vm + 1, y = this.vy; if (m > 12) { m = 1; y++; } list.push([y, m]); } return list; },
+        cells(y, m) {
+            const first = new Date(isoOf(cal, y, m, 1) + 'T12:00:00'), lead = (first.getDay() + 1) % 7, out = [];     // the week starts on Saturday
+            for (let i = 0; i < lead; i++) out.push(null);
+            for (let d = 1, n = monthLength(cal, y, m); d <= n; d++) out.push({ d, iso: isoOf(cal, y, m, d) });
+            return out;
+        },
+        pick(iso) { if (!this.a || (this.a && this.b)) { this.a = iso; this.b = ''; } else if (iso < this.a) { this.b = this.a; this.a = iso; this.apply(); } else { this.b = iso; this.apply(); } },
+        state(iso) { const end = this.b || (this.a && this.hover >= this.a ? this.hover : ''); if (iso === this.a || iso === this.b) return 'edge'; if (this.a && end && iso > this.a && iso < end) return 'in'; return ''; },
+        apply() { if (!this.a) return; this.from = this.a; this.to = this.b || this.a; this.open = false; },
+        clear() { this.from = ''; this.to = ''; this.a = this.b = ''; this.open = false; },
+        preset(name) {
+            const today = new Date(), shift = (n) => { const x = new Date(today); x.setDate(x.getDate() + n); return isoDate(x); }, t = isoDate(today);
+            const [y, m] = calOf(cal, t);
+            const month = (yy, mm) => [isoOf(cal, yy, mm, 1), isoOf(cal, yy, mm, monthLength(cal, yy, mm))];
+            const set = { today: [t, t], yesterday: [shift(-1), shift(-1)], week: [shift(-6), t], month30: [shift(-29), t],
+                thisMonth: [month(y, m)[0], t], lastMonth: m === 1 ? month(y - 1, 12) : month(y, m - 1), thisYear: [isoOf(cal, y, 1, 1), t] }[name];
+            if (!set) return this.clear();
+            [this.a, this.b] = set; this.apply();
+        },
+        show(iso) { if (!iso) return ''; const [y, m, d] = calOf(cal, iso); return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'); },
+        get label() { return this.from || this.to ? (this.from ? this.show(this.from) : '…') + (this.to && this.to !== this.from ? ' → ' + this.show(this.to) : (this.to ? '' : ' → …')) : ''; },
+        isToday(iso) { return iso === isoDate(new Date()); },
+    }));
+});
 const pad = (n) => String(n).padStart(2, '0');
 
 document.addEventListener('alpine:init', () => {
