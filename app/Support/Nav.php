@@ -35,6 +35,8 @@ class Nav
         $can = fn (?string $p) => $p === null || ($p === 'administration' ? self::canAdminister() : $u->can($p));
         $is = fn (string ...$patterns) => request()->routeIs(...$patterns);
         $q = fn (string $key) => (string) request()->query($key, '');
+        // the account and currency someone came with stay when they switch between credit, debit and transfer
+        $keep = request()->routeIs('entries.create') ? array_filter(request()->only(['account', 'c'])) : [];
         $link = fn (string $label, string $url, bool $current, ?string $perm = null) => $can($perm) ? ['label' => $label, 'url' => $url, 'current' => $current] : null;
 
         $raw = [
@@ -48,11 +50,11 @@ class Nav
                 $link(__('Banks'), route('accounts.index', ['type' => 'bank']), $is('accounts.index') && $q('type') === 'bank', 'accounts.view'),
                 $link(__('New account'), route('accounts.create'), $is('accounts.create'), 'accounts.create'),
             ]],
+            $can('accounts.view') ? ['label' => __('Journal'), 'icon' => 'book', 'url' => route('journal'), 'current' => $is('journal')] : null,
             ['label' => __('Transactions'), 'icon' => 'right-left', 'children' => [
-                $link(__('Journal'), route('journal'), $is('journal'), 'accounts.view'),
-                $link(__('Credit'), route('entries.create', ['side' => 'credit']), $is('entries.create') && $q('mode') !== 'transfer' && $q('side') !== 'debit', 'transactions.create'),
-                $link(__('Debit'), route('entries.create', ['side' => 'debit']), $is('entries.create') && $q('side') === 'debit', 'transactions.create'),
-                $link(__('Transfer'), route('entries.create', ['mode' => 'transfer']), $is('entries.create') && $q('mode') === 'transfer', 'transactions.create'),
+                $link(__('Credit'), route('entries.create', ['side' => 'credit'] + $keep), $is('entries.create') && $q('mode') !== 'transfer' && $q('side') !== 'debit', 'transactions.create'),
+                $link(__('Debit'), route('entries.create', ['side' => 'debit'] + $keep), $is('entries.create') && $q('side') === 'debit', 'transactions.create'),
+                $link(__('Transfer'), route('entries.create', ['mode' => 'transfer'] + $keep), $is('entries.create') && $q('mode') === 'transfer', 'transactions.create'),
             ]],
             ['label' => __('Exchange'), 'icon' => 'arrow-right-arrow-left', 'children' => [
                 $link(__('Exchanges'), route('exchanges.index'), $is('exchanges.index'), 'exchanges.view'),

@@ -168,8 +168,10 @@ class TenantPagesTest extends TestCase
     public function test_the_menu_has_one_line_per_group_and_tabs_on_the_page(): void
     {
         $this->as('owner@test.af');
-        $page = $this->get($this->base.'/journal')->assertOk();
-        $page->assertSee('class="subnav', false)->assertSee(__('Transfer'))->assertDontSee('menu-sublink', false);
+        // the journal is its own page; credit, debit and transfer are the tabs of Transactions
+        $this->get($this->base.'/journal')->assertOk()->assertDontSee('class="subnav', false)->assertDontSee('menu-sublink', false);
+        $this->get($this->base.'/entry?side=debit&account=5')->assertOk()->assertSee('class="subnav', false)->assertSee(__('Transfer'))
+            ->assertSee('mode=transfer&amp;account=5', false)->assertSee(__('Transactions'));
         $this->get($this->base.'/settings/users')->assertOk()->assertSee('class="subnav', false)->assertSee(__('Roles & permissions'));
         $this->get($this->base.'/')->assertOk()->assertDontSee('class="subnav', false);
     }

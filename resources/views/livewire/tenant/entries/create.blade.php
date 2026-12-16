@@ -1,19 +1,13 @@
 @php $cur = $currencies->firstWhere('id', $currencyId); @endphp
 <div class="grid lg:grid-cols-[minmax(0,680px)_1fr] gap-5 items-start">
-    <x-form-card :grid="false" :title="$editId ? __('Edit entry') : ($mode === 'transfer' ? __('Transfer') : __('New entry'))" icon="right-left"
+    <x-form-card :grid="false" :title="$editId ? __('Edit entry') : ($mode === 'transfer' ? __('Transfer') : ($side === 'credit' ? __('Credit') : __('Debit')))"
                  :subtitle="$mode === 'transfer' ? __('Move a balance from one account to another.') : ($side === 'credit' ? __('Credit: the customer gives money, we owe them more.') : __('Debit: the customer takes money, they owe us more.'))"
                  :save-label="$editId ? __('Save changes') : __('Save')" :save-class="$mode === 'transfer' ? 'btn-brand' : ($side === 'credit' ? 'btn-credit' : 'btn-debit')"
-                 :cancel="$account ? route('accounts.show', $account) : route('journal')">
-        @unless ($editId)
-            <x-slot:tools>
-                <div class="seg">
-                    <button type="button" wire:click="$set('mode', 'entry')" class="seg-item" aria-pressed="{{ $mode === 'entry' ? 'true' : 'false' }}">{{ __('Credit / Debit') }}</button>
-                    <button type="button" wire:click="$set('mode', 'transfer')" class="seg-item" aria-pressed="{{ $mode === 'transfer' ? 'true' : 'false' }}">{{ __('Transfer') }}</button>
-                </div>
-            </x-slot:tools>
-        @endunless
+                 :cancel="$account ? route('accounts.show', $account) : route('journal')" :icon="$mode === 'transfer' ? 'right-left' : ($side === 'credit' ? 'arrow-up' : 'arrow-down')">
 
-        @if ($mode === 'entry')
+
+        {{-- a new entry picks credit, debit or transfer from the tabs above; these buttons are for correcting a saved one --}}
+        @if ($mode === 'entry' && $editId)
             <div class="grid grid-cols-2 gap-2.5">
                 <button type="button" wire:click="$set('side', 'credit')" aria-pressed="{{ $side === 'credit' ? 'true' : 'false' }}"
                         class="h-12 rounded-[10px] border-[1.5px] font-bold text-[15px] flex items-center justify-center gap-2 transition-colors {{ $side === 'credit' ? 'bg-credit text-white border-credit shadow-[0_4px_12px_-4px_rgba(21,128,61,.55)]' : 'bg-white border-[#D5DEE3] text-credit hover:border-credit' }}">
