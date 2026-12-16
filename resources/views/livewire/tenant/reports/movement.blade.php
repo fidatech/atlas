@@ -2,9 +2,8 @@
 <div class="space-y-3 lg:space-y-4">
     {{-- filters --}}
     <section class="card p-3 print:hidden" aria-label="{{ __('Filters') }}">
-        <div class="grid grid-cols-2 lg:grid-cols-[auto_auto_150px_130px_minmax(0,1fr)] gap-2.5 items-end">
-            <div class="max-lg:col-span-2"><span class="field-label">{{ __('From date') }}</span><x-date-input model="from" live :clear="false" class="w-full" /></div>
-            <div class="max-lg:col-span-2"><span class="field-label">{{ __('To date') }}</span><x-date-input model="to" live :clear="false" class="w-full" /></div>
+        <div class="grid grid-cols-2 lg:grid-cols-[290px_150px_130px_minmax(0,1fr)] gap-2.5 items-end">
+            <div class="col-span-2 lg:col-span-1"><span class="field-label">{{ __('Dates') }}</span><x-date-range from="from" to="to" /></div>
             <label><span class="field-label">{{ __('Account type') }}</span>
                 <select wire:model.live="type" class="select"><option value="">{{ __('All') }}</option>@foreach (['customer', 'saraf', 'bank'] as $t)<option value="{{ $t }}">{{ __('account.'.$t) }}</option>@endforeach</select></label>
             <label><span class="field-label">{{ __('Currency') }}</span>
@@ -14,9 +13,6 @@
                 <span class="absolute bottom-0 h-[40px] max-lg:h-[46px] start-3 flex items-center text-muted pointer-events-none">{!! icon('search', 'w-[18px] h-[18px]') !!}</span></label>
         </div>
         <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
-            @foreach (['today' => __('Today'), 'yesterday' => __('Yesterday'), 'week' => __('7 days'), 'month' => __('This month'), 'last' => __('Last month')] as $k => $l)
-                <button type="button" wire:click="period('{{ $k }}')" class="chip h-7 px-2.5 border {{ $quick === $k ? 'bg-brand text-white border-brand' : 'bg-white border-line text-ink hover:border-brand/50' }}">{{ $l }}</button>
-            @endforeach
             <span class="ms-auto"><x-export-menu :pdf="route('export.movement', ['format' => 'pdf'] + $query)" :excel="route('export.movement', ['format' => 'xlsx'] + $query)" /></span>
         </div>
     </section>
@@ -57,10 +53,10 @@
                     <tbody>
                         @foreach ($accounts as $a)
                             @foreach ($a['rows'] as $r)
-                                <tr wire:key="mv-{{ $a['id'] }}-{{ $r['currency']->id }}" class="hover:bg-[#F8FAFB] {{ $loop->first ? 'mv-first' : '' }}">
+                                <tr wire:key="mv-{{ $a['id'] }}-{{ $r['currency']->id }}" class="mv-row {{ $loop->parent->index % 2 ? 'mv-b' : 'mv-a' }} {{ $loop->first ? 'mv-first' : '' }}">
                                     @if ($loop->first)
-                                        <td rowspan="{{ $a['rows']->count() }}" class="num font-bold text-muted align-top bg-[#FAFCFC]">{{ $a['number'] }}</td>
-                                        <td rowspan="{{ $a['rows']->count() }}" class="align-top bg-[#FAFCFC]">
+                                        <td rowspan="{{ $a['rows']->count() }}" class="num font-bold align-top mv-key">{{ $a['number'] }}</td>
+                                        <td rowspan="{{ $a['rows']->count() }}" class="align-top mv-key">
                                             <a href="{{ route('accounts.show', ['account' => $a['id'], 'c' => $r['currency']->id]) }}" wire:navigate class="font-bold hover:text-brand">{{ $a['name'] }}</a>
                                             <span class="block text-[11.5px] text-muted">{{ __('account.'.$a['type']) }}</span>
                                         </td>

@@ -51,7 +51,7 @@
                 <table class="t">
                     <thead><tr>
                         <th class="w-[70px]">#</th><th class="w-[64px]">{{ __('Time') }}</th><th>{{ __('Account') }}</th><th>{{ __('Type') }}</th><th>{{ __('Description') }}</th>
-                        <th class="text-end">{{ __('Credit') }}</th><th class="text-end">{{ __('Debit') }}</th><th>{{ __('User') }}</th><th class="w-[120px] print:hidden"></th>
+                        <th class="text-end">{{ __('Credit') }}</th><th class="text-end">{{ __('Debit') }}</th><th>{{ __('User') }}</th><th class="w-[164px] print:hidden"></th>
                     </tr></thead>
                     <tbody>
                         @foreach ($today as $tx)
@@ -83,9 +83,12 @@
                                             <x-wa-button :tx="$tx" :number="$tx->number" :has="(bool) \App\Support\WhatsApp::accountOf($tx)" class="act-btn hover:bg-credit-soft" />
                                         @endif
                                         <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn act-print" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
-                                        @if ($simple) @can('transactions.edit')
-                                            <a href="{{ route('entries.create', ['edit' => $tx->id]) }}" wire:navigate class="act-btn act-edit" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} #{{ $tx->number }}">{!! icon('edit', 'w-4 h-4') !!}</a>
-                                        @endcan @endif
+                                        @can('transactions.edit')
+                                            @if ($url = $tx->editUrl())<a href="{{ $url }}" wire:navigate class="act-btn act-edit" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} #{{ $tx->number }}">{!! icon('edit', 'w-4 h-4') !!}</a>@endif
+                                        @endcan
+                                        @can('transactions.void')
+                                            <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn act-del" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>
+                                        @endcan
                                     </div>
                                 </td>
                             </tr>

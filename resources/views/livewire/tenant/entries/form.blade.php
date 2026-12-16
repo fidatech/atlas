@@ -37,7 +37,7 @@
                 </span>
                 <div class="flex-1 min-w-0 relative">
                     <h2 id="entry-title" class="font-extrabold text-[18px] leading-tight">
-                        @if ($editId){{ __('Edit entry') }}@else<span x-show="tone === 'credit'">{{ __('Credit') }}</span><span x-cloak x-show="tone === 'debit'">{{ __('Debit') }}</span><span x-cloak x-show="tone === 'brand'">{{ __('Transfer') }}</span>@endif
+                        @if ($editId){{ $mode === 'transfer' ? __('Edit transfer') : __('Edit entry') }}@else<span x-show="tone === 'credit'">{{ __('Credit') }}</span><span x-cloak x-show="tone === 'debit'">{{ __('Debit') }}</span><span x-cloak x-show="tone === 'brand'">{{ __('Transfer') }}</span>@endif
                     </h2>
                     <p class="text-[12.5px] text-white/85">
                         <span x-show="tone === 'credit'">{{ __('Credit: the customer gives money, we owe them more.') }}</span>
@@ -50,7 +50,7 @@
 
             <div class="overflow-y-auto p-5 space-y-4">
                 {{-- correcting a saved entry may also change its side --}}
-                @if ($editId)
+                @if ($editId && $mode !== 'transfer')
                     <div class="grid grid-cols-2 gap-2.5">
                         <button type="button" @click="side = 'credit'" :aria-pressed="side === 'credit' ? 'true' : 'false'"
                                 class="h-11 rounded-[10px] border-[1.5px] font-bold text-[14.5px] flex items-center justify-center gap-2 transition-colors" :class="side === 'credit' ? 'bg-credit text-white border-credit' : 'bg-white border-[#D5DEE3] text-credit hover:border-credit'">{!! fa('arrow-up') !!} {{ __('Credit') }}</button>

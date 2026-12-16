@@ -1,4 +1,4 @@
-@php $ink = ['credit' => 'color:#15803D;font-weight:bold;', 'debit' => 'color:#DC2626;font-weight:bold;']; $rowTones ??= []; $footTones ??= []; $tones ??= []; $boldLast ??= 0; $nRows = count($rows);
+@php $ink = ['credit' => 'color:#15803D;font-weight:bold;', 'debit' => 'color:#DC2626;font-weight:bold;']; $rowTones ??= []; $footTones ??= []; $tones ??= []; $boldLast ??= 0; $bands ??= null; $nRows = count($rows);
     $rtl = \App\Http\Middleware\SetLocale::isRtl(); $side = fn ($a) => $a === 'r' ? ($rtl ? 'left' : 'right') : ($rtl ? 'right' : 'left'); @endphp
 <html><body dir="{{ $rtl ? 'rtl' : 'ltr' }}" style="font-family:vazirmatn;color:#14242B">
 @include('exports._head')
@@ -28,7 +28,7 @@
     @forelse ($rows as $i => $r)
         <tr>
             @foreach ($r as $j => $v)
-                <td style="padding:1.6mm 2mm;border-bottom:0.2mm solid #DCE4E8;text-align:{{ $side($cols[$j][1]) }};{{ $i >= $nRows - $boldLast ? 'background:#E2EEF1;font-weight:bold;border-top:0.3mm solid #0E4A5C;' : ($i % 2 ? 'background:#F8FAFB;' : '') }}{{ $cols[$j][1] === 'r' ? 'white-space:nowrap;' : '' }}{{ $ink[$rowTones[$i][$j] ?? ''] ?? '' }}">{{ \App\Support\Export\Pdf::ltr($v) }}</td>
+                <td style="padding:1.6mm 2mm;border-bottom:0.2mm solid #DCE4E8;text-align:{{ $side($cols[$j][1]) }};{{ $i >= $nRows - $boldLast ? 'background:#E2EEF1;font-weight:bold;border-top:0.3mm solid #0E4A5C;' : (isset($bands[$i]) ? ($bands[$i] ? 'background:#E9F3F5;' : 'background:#FFFFFF;').(($bands[$i - 1] ?? null) !== $bands[$i] ? 'border-top:0.35mm solid #0E4A5C;' : '') : ($i % 2 ? 'background:#F8FAFB;' : '')) }}{{ $cols[$j][1] === 'r' ? 'white-space:nowrap;' : '' }}{{ $ink[$rowTones[$i][$j] ?? ''] ?? '' }}">{{ \App\Support\Export\Pdf::ltr($v) }}</td>
             @endforeach
         </tr>
     @empty

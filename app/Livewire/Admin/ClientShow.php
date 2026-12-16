@@ -84,6 +84,13 @@ class ClientShow extends Component
 
     public string $newDomain = '';
 
+    // wipe the data a client entered while trying the system
+    public bool $showWipe = false;
+
+    public string $wipeConfirm = '';
+
+    public bool $wipeAccounts = false;
+
     public function mount(Tenant $tenant): void
     {
         $this->tenant = $tenant;
@@ -258,6 +265,29 @@ class ClientShow extends Component
             AdminLog::record('domain.removed', $d->domain, $this->tenant->id);
             $d->delete();
         }
+    }
+
+    /** Empty the client's books (after a safety backup). The client's id has to be typed, so it cannot happen by a slip. */
+    public function wipe(Backups $backups): void
+    {
+        $this->must('manage');
+        $this->must('backups');
+        $this->resetErrorBag();
+        if (trim($this->wipeConfirm) !== (string) $this->tenant->id) {
+            $this->addError('wipeConfirm', __('Type the client\'s id exactly: :id', ['id' => $this->tenant->id]));
+
+            return;
+        }
+        try {
+            $r = $backups->wipe($this->tenant, $this->wipeAccounts);
+        } catch (Throwable $e) {
+            report($e);
+            $this->addError('wipeConfirm', __('Nothing was wiped: :e', ['e' => $e->getMessage()]));
+
+            return;
+        }
+        $this->reset('showWipe', 'wipeConfirm', 'wipeAccounts');
+        $this->dispatch('toast', message: __('Wiped :n rows. A safety backup was made first.', ['n' => number_format($r['rows'])]));
     }
 
     public function backupNow(Backups $backups): void

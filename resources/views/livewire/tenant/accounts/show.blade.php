@@ -76,11 +76,7 @@
                 :excel="route('export.statement', ['account' => $account, 'format' => 'xlsx', 'c' => $currency, 'from' => $from, 'to' => $to])" />
             <button type="button" @click="dates = !dates" class="btn-ghost btn-sm px-2.5" :class="dates && 'ring-2 ring-brand'" title="{{ __('Dates') }}">{!! icon('filter', 'w-[18px] h-[18px]') !!}<span class="hidden sm:inline">{{ __('Dates') }}</span></button>
         </div>
-        <div x-cloak x-show="dates" class="flex gap-2 items-end">
-            <label class="flex-1 sm:flex-none"><span class="field-label">{{ __('From') }}</span><x-date-input model="from" live :clear="false" /></label>
-            <label class="flex-1 sm:flex-none"><span class="field-label">{{ __('To') }}</span><x-date-input model="to" live :clear="false" /></label>
-            @if ($from || $to)<button type="button" wire:click="clearDates" class="btn-ghost btn-sm h-10">{!! icon('x', 'w-4 h-4') !!}</button>@endif
-        </div>
+        <div x-cloak x-show="dates" class="w-full sm:w-[300px]"><x-date-range from="from" to="to" /></div>
     </section>
 
     {{-- Print header --}}
@@ -118,7 +114,7 @@
                                 <div x-cloak x-show="menu" class="flex flex-wrap gap-2 mt-2">
                                     <a href="{{ route('tx.slip', ['transaction' => $l->transaction_id, 'print' => 1]) }}" target="_blank" rel="noopener" class="btn-ghost btn-sm h-8">{!! icon('print', 'w-4 h-4') !!} {{ __('Slip') }}</a>
                                     @if ($party)<x-wa-button :tx="$l->transaction_id" :has="(bool) $wa" class="btn-soft btn-sm h-8" />@endif
-                                    @if ($canEdit && in_array($l->type, ['deposit', 'withdrawal'], true))
+                                    @if ($canEdit && in_array($l->type, ['deposit', 'withdrawal', 'transfer'], true))
                                         <a href="{{ route('entries.create', ['edit' => $l->transaction_id]) }}" wire:navigate class="btn-ghost btn-sm h-8">{!! icon('edit', 'w-4 h-4') !!} {{ __('Edit') }}</a>
                                     @endif
                                     @if ($canVoid)
@@ -168,7 +164,7 @@
                             <div class="flex gap-1 justify-end">
                                 @if ($party)<x-wa-button :tx="$l->transaction_id" :number="$l->number" :has="(bool) $wa" class="act-btn w-8 h-8 hover:bg-credit-soft" />@endif
                                 <a href="{{ route('tx.slip', ['transaction' => $l->transaction_id, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn w-8 h-8 act-print" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $l->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
-                                @if ($canEdit && in_array($l->type, ['deposit', 'withdrawal'], true))
+                                @if ($canEdit && in_array($l->type, ['deposit', 'withdrawal', 'transfer'], true))
                                     <a href="{{ route('entries.create', ['edit' => $l->transaction_id]) }}" wire:navigate class="act-btn w-8 h-8 rounded-lg flex items-center justify-center act-edit" title="{{ __('Edit') }}">{!! icon('edit', 'w-4 h-4') !!}</a>
                                 @endif
                                 @if ($canVoid)

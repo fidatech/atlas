@@ -21,7 +21,7 @@ class Index extends Component
     use WithPagination;
 
     #[Url]
-    public string $tab = 'pending';      // pending, out, all
+    public string $tab = 'pending';      // pending, out, in, all
 
     #[Url(except: '')]
     public string $q = '';
@@ -46,8 +46,8 @@ class Index extends Component
 
     public function mount(): void
     {
-        if (! in_array($this->tab, ['pending', 'out', 'all'], true)) {
-            $this->tab = 'pending';     // old links: ?tab=in
+        if (! in_array($this->tab, ['pending', 'out', 'in', 'all'], true)) {
+            $this->tab = 'pending';
         }
         if (! request()->hasAny(['from', 'to'])) {
             $this->defaultDates();
@@ -62,7 +62,7 @@ class Index extends Component
 
     public function show(string $tab): void
     {
-        $this->tab = in_array($tab, ['pending', 'out', 'all'], true) ? $tab : 'pending';
+        $this->tab = in_array($tab, ['pending', 'out', 'in', 'all'], true) ? $tab : 'pending';
         $this->defaultDates();
         $this->resetPage();
     }
@@ -145,6 +145,7 @@ class Index extends Component
         $base = Hawala::query()
             ->when($this->tab === 'pending', fn ($w) => $w->where('status', 'pending'))
             ->when($this->tab === 'out', fn ($w) => $w->where('direction', 'out'))
+            ->when($this->tab === 'in', fn ($w) => $w->where('direction', 'in')->where('status', 'paid'))   // received and paid out
             ->when($from, fn ($w) => $w->where('posted_at', '>=', $from))
             ->when($to, fn ($w) => $w->where('posted_at', '<=', $to))
             ->when($this->currency !== '', fn ($w) => $w->where('currency_id', (int) $this->currency))

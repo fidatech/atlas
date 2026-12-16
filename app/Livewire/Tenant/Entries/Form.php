@@ -61,18 +61,28 @@ class Form extends Component
         if (! $fixedAccount && ($id = request()->integer('edit'))) {
             abort_unless(auth()->user()->can('transactions.edit'), 403);
             $tx = Transaction::query()->with('lines.account')->findOrFail($id);
-            abort_unless($tx->status === Transaction::POSTED && in_array($tx->type, ['deposit', 'withdrawal'], true) && $tx->lines->count() === 2, 422);
-            $main = $tx->lines->first(fn ($l) => ! $l->account->is_system) ?? $tx->lines->first();
-            $other = $tx->lines->first(fn ($l) => $l->id !== $main->id);
+            abort_unless($tx->status === Transaction::POSTED && in_array($tx->type, ['deposit', 'withdrawal', 'transfer'], true) && $tx->lines->count() === 2, 422);
             $this->editId = $tx->id;
-            $this->accountId = $main->account_id;
-            $this->currencyId = $main->currency_id;
-            $this->side = bccomp((string) $main->credit, '0', 4) > 0 ? 'credit' : 'debit';
-            $this->amount = money($this->side === 'credit' ? $main->credit : $main->debit, 4);
-            $this->cash = $other->account->system_key === Account::CASH;
             $this->description = (string) $tx->description;
             $this->date = $tx->posted_at->format('Y-m-d\TH:i');
-            $this->mode = 'entry';
+            if ($tx->type === 'transfer') {
+                $from = $tx->lines->first(fn ($l) => bccomp((string) $l->debit, '0', 4) > 0);
+                $to = $tx->lines->first(fn ($l) => bccomp((string) $l->credit, '0', 4) > 0);
+                $this->mode = 'transfer';
+                $this->accountId = $from->account_id;
+                $this->toAccountId = $to->account_id;
+                $this->currencyId = $from->currency_id;
+                $this->amount = money($from->debit, 4);
+            } else {
+                $main = $tx->lines->first(fn ($l) => ! $l->account->is_system) ?? $tx->lines->first();
+                $other = $tx->lines->first(fn ($l) => $l->id !== $main->id);
+                $this->mode = 'entry';
+                $this->accountId = $main->account_id;
+                $this->currencyId = $main->currency_id;
+                $this->side = bccomp((string) $main->credit, '0', 4) > 0 ? 'credit' : 'debit';
+                $this->amount = money($this->side === 'credit' ? $main->credit : $main->debit, 4);
+                $this->cash = $other->account->system_key === Account::CASH;
+            }
             $this->open = true;
         }
         $this->loadBalances();
@@ -119,7 +129,10 @@ class Form extends Component
 
         try {
             if ($this->editId) {
-                $tx = $posting->editEntry(Transaction::query()->findOrFail($this->editId), $account, $currency, $amount, $this->side, $this->cash, $this->description ?: null, $postedAt);
+                $old = Transaction::query()->findOrFail($this->editId);
+                $tx = $this->mode === 'transfer'
+                    ? $posting->editTransfer($old, $account, Account::query()->findOrFail($this->toAccountId), $currency, $amount, $this->description ?: null, $postedAt)
+                    : $posting->editEntry($old, $account, $currency, $amount, $this->side, $this->cash, $this->description ?: null, $postedAt);
                 session()->flash('ok', __('Transaction updated (#:n).', ['n' => $tx->number]));
 
                 return $this->redirectRoute('accounts.show', ['account' => $account, 'c' => $currency->id], navigate: true);

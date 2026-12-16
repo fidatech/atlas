@@ -68,7 +68,10 @@ class Nav
                 $link(__('Creditors'), route('reports.creditors'), $is('reports.creditors'), 'reports.view'),
                 $link(__('Balances in dollars'), route('reports.usd-balances'), $is('reports.usd-balances'), 'reports.view'),
                 $link(__('Account movements'), route('reports.movement'), $is('reports.movement'), 'reports.view'),
+                $link(__('Commissions'), route('reports.commissions'), $is('reports.commissions'), 'reports.view'),
                 $link(__('Closing balances'), route('reports.closing-balances'), $is('reports.closing-balances'), 'reports.view'),
+                $link(__('Deleted entries'), route('reports.deleted'), $is('reports.deleted'), 'transactions.view_voided'),
+                $link(__('Updated entries'), route('reports.updated'), $is('reports.updated'), 'transactions.view_voided'),
                 $link(__('Profit & loss'), route('reports.profit'), $is('reports.profit'), 'reports.profit'),
             ]],
 
@@ -80,7 +83,7 @@ class Nav
                 $link(__('Account grades'), route('settings.grades'), $is('settings.grades'), 'grades.manage'),
                 $link(__('Users'), route('settings.users'), $is('settings.users'), 'users.manage'),
                 $link(__('Roles & permissions'), route('settings.roles'), $is('settings.roles'), 'roles.manage'),
-                $link(__('Activity log'), route('settings.activity'), $is('settings.activity'), 'users.manage'),
+                $link(__('Audit log'), route('settings.activity'), $is('settings.activity'), 'users.manage'),
             ]],
             ['label' => __('Support'), 'icon' => 'headset', 'url' => route('support'), 'current' => $is('support')],
         ];
@@ -140,9 +143,12 @@ class Nav
             ]],
             ['group' => __('Activity'), 'items' => [
                 ['route' => 'reports.usd-balances', 'icon' => 'chart', 'tone' => 'credit', 'label' => __('Final balances in dollars'), 'text' => __('One final figure per account: its credit and debit balances in every currency, added up in dollars. PDF and Excel.'), 'can' => 'reports.view', 'figure' => null],
+                ['route' => 'reports.commissions', 'icon' => 'cash', 'tone' => 'credit', 'label' => __('Commissions'), 'text' => __('Commission earned on hawalas, by currency and by saraf, with the total in dollars.'), 'can' => 'reports.view', 'figure' => null],
                 ['route' => 'reports.closing-balances', 'icon' => 'lock', 'tone' => 'brand', 'label' => __('Closing balances'), 'text' => __('The balances you closed from the dashboard, kept as they were at that moment.'), 'can' => 'reports.view', 'figure' => null],
+                ['route' => 'reports.deleted', 'icon' => 'trash', 'tone' => 'debit', 'label' => __('Deleted entries'), 'text' => __('Every deleted entry: who deleted it, when and why. It can be put back.'), 'can' => 'transactions.view_voided', 'figure' => null],
+                ['route' => 'reports.updated', 'icon' => 'edit', 'tone' => 'accent', 'label' => __('Updated entries'), 'text' => __('Every changed entry: what it was before and what it is now, and who changed it.'), 'can' => 'transactions.view_voided', 'figure' => null],
                 ['route' => 'reports.movement', 'icon' => 'transfer', 'tone' => 'accent', 'label' => __('Account movements'), 'text' => __('Between two dates: what each account was credited and debited, per currency. PDF and Excel.'), 'can' => 'reports.view', 'figure' => null],
-                ['route' => 'settings.activity', 'icon' => 'clock', 'tone' => 'muted', 'label' => __('Activity log'), 'text' => __('Who signed in and who changed settings, rates or users.'), 'can' => 'users.manage', 'figure' => null],
+                ['route' => 'settings.activity', 'icon' => 'clock', 'tone' => 'muted', 'label' => __('Audit log'), 'text' => __('Who signed in and who changed settings, rates or users.'), 'can' => 'users.manage', 'figure' => null],
             ]],
         ];
     }
@@ -155,11 +161,12 @@ class Nav
                 ['route' => 'settings.company', 'icon' => 'building', 'tone' => 'brand', 'label' => __('Company'), 'text' => __('Name, logo, phone numbers, email, address and the language of the system.'), 'can' => 'settings.manage', 'figure' => null],
                 ['route' => 'settings.currencies', 'icon' => 'globe', 'tone' => 'accent', 'label' => __('Currencies & rates'), 'text' => __('The currencies you work with and today\'s rates against the dollar.'), 'can' => 'rates.manage', 'figure' => 'currencies'],
                 ['route' => 'settings.grades', 'icon' => 'filter', 'tone' => 'muted', 'label' => __('Account grades'), 'text' => __('Groups for your accounts, used in lists and reports.'), 'can' => 'grades.manage', 'figure' => 'grades'],
+                ['route' => 'backup.download', 'icon' => 'upload', 'tone' => 'credit', 'label' => __('Download backup'), 'text' => __('A copy of your own data as an SQL file, made now and saved on your computer.'), 'can' => 'settings.manage', 'figure' => null, 'download' => true],
             ]],
             ['group' => __('People and security'), 'items' => [
                 ['route' => 'settings.users', 'icon' => 'users', 'tone' => 'brand', 'label' => __('Users'), 'text' => __('Who can sign in, their role, and new passwords.'), 'can' => 'users.manage', 'figure' => 'users'],
                 ['route' => 'settings.roles', 'icon' => 'lock', 'tone' => 'debit', 'label' => __('Roles & permissions'), 'text' => __('What each role may see and do.'), 'can' => 'roles.manage', 'figure' => 'roles'],
-                ['route' => 'settings.activity', 'icon' => 'clock', 'tone' => 'muted', 'label' => __('Activity log'), 'text' => __('Sign-ins and every change to settings, users and rates.'), 'can' => 'users.manage', 'figure' => null],
+                ['route' => 'settings.activity', 'icon' => 'clock', 'tone' => 'muted', 'label' => __('Audit log'), 'text' => __('Sign-ins and every change to settings, users and rates.'), 'can' => 'users.manage', 'figure' => null],
             ]],
         ];
     }

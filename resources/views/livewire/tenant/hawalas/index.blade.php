@@ -1,5 +1,5 @@
 @php
-    $tabs = ['pending' => __('Pending hawalas'), 'out' => __('Outgoing hawalas'), 'all' => __('All hawalas')];
+    $tabs = ['pending' => __('Pending hawalas'), 'out' => __('Outgoing hawalas'), 'in' => __('Received hawalas'), 'all' => __('All hawalas')];
     $today = now()->toDateString();
     $quick = $from === $today && $to === $today ? 'today' : ($from === '' && $to === '' ? 'all' : '');
     $statusTone = ['pending' => 'bg-accent/15 text-accent-ink', 'paid' => 'bg-credit-soft text-credit-ink', 'cancelled' => 'bg-chip text-muted'];
@@ -22,9 +22,8 @@
 
     {{-- filters: dates, currency, saraf --}}
     <section class="card p-3 print:hidden" aria-label="{{ __('Filters') }}">
-        <div class="grid grid-cols-2 lg:grid-cols-[auto_auto_150px_minmax(0,1fr)_minmax(0,1.2fr)] gap-2.5 items-end">
-            <div class="max-lg:col-span-2"><span class="field-label">{{ __('From date') }}</span><x-date-input model="from" live class="w-full" /></div>
-            <div class="max-lg:col-span-2"><span class="field-label">{{ __('To date') }}</span><x-date-input model="to" live class="w-full" /></div>
+        <div class="grid grid-cols-2 lg:grid-cols-[290px_150px_minmax(0,1fr)_minmax(0,1.2fr)] gap-2.5 items-end">
+            <div class="col-span-2 lg:col-span-1"><span class="field-label">{{ __('Dates') }}</span><x-date-range from="from" to="to" /></div>
             <label><span class="field-label">{{ __('Currency') }}</span>
                 <select wire:model.live="currency" class="select num"><option value="">{{ __('All') }}</option>@foreach ($currencies as $c)<option value="{{ $c->id }}">{{ $c->code }}</option>@endforeach</select></label>
             <label><span class="field-label">{{ __('Saraf') }}</span>
@@ -34,9 +33,6 @@
                 <span class="absolute bottom-0 h-[40px] max-lg:h-[46px] start-3 flex items-center text-muted pointer-events-none">{!! icon('search', 'w-[18px] h-[18px]') !!}</span></label>
         </div>
         <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
-            @foreach (['today' => __('Today'), 'yesterday' => __('Yesterday'), 'week' => __('7 days'), 'month' => __('This month'), 'all' => __('All dates')] as $k => $label)
-                <button type="button" wire:click="period('{{ $k }}')" class="chip h-7 px-2.5 border {{ $quick === $k ? 'bg-brand text-white border-brand' : 'bg-white border-line text-ink hover:border-brand/50' }}">{{ $label }}</button>
-            @endforeach
             @if ($filtered)<button type="button" wire:click="clearFilters" class="chip h-7 px-2.5 text-debit hover:bg-debit-soft ms-auto">{!! icon('x', 'w-3.5 h-3.5') !!} {{ __('Clear filters') }}</button>@endif
         </div>
     </section>

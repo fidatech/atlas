@@ -50,6 +50,8 @@ class Expenses extends Component
 
     public string $date = '';
 
+    public ?int $editId = null;
+
     public function mount(): void
     {
         // the dialog is always on the page (it opens in the browser), so its defaults are set once here
@@ -57,6 +59,33 @@ class Expenses extends Component
         $this->currencyId = Lookups::currencies()->first()?->id;
         $this->date = now()->toDateString();
         $this->showForm = request()->boolean('new') && auth()->user()->can('expenses.create');
+        if ($id = request()->integer('edit')) {
+            $this->edit($id);
+        }
+    }
+
+    /** Open the dialog on a saved expense, to change it. */
+    public function edit(int $id): void
+    {
+        abort_unless(auth()->user()->can('transactions.edit'), 403);
+        $tx = Transaction::query()->with('lines.account')->where('type', 'expense')->where('status', Transaction::POSTED)->findOrFail($id);
+        $line = $tx->lines->first(fn ($l) => $l->account?->type === 'expense');
+        abort_unless($line && $tx->lines->count() === 2, 422);
+        $this->resetErrorBag();
+        $this->editId = $tx->id;
+        $this->expenseAccountId = $line->account_id;
+        $this->currencyId = $line->currency_id;
+        $this->amount = money($line->debit, 4);
+        $this->description = (string) $tx->description;
+        $this->date = $tx->posted_at->toDateString();
+        $this->showForm = true;
+    }
+
+    /** The dialog was opened for a new expense (in the browser): forget the one that was being changed. */
+    public function fresh(): void
+    {
+        $this->reset('editId', 'amount', 'description');
+        $this->date = now()->toDateString();
     }
 
     public function custom(): void
@@ -80,7 +109,7 @@ class Expenses extends Component
 
     public function save(Posting $posting, bool $again = false): void
     {
-        abort_unless(auth()->user()->can('expenses.create'), 403);
+        abort_unless(auth()->user()->can($this->editId ? 'transactions.edit' : 'expenses.create'), 403);
         $amount = parse_amount($this->amount);
         $this->showForm = true;    // the browser closes a complete form at once; anything wrong opens it again
         $this->validate([
@@ -96,13 +125,22 @@ class Expenses extends Component
         $at = Carbon::parse($this->date);
         $at = $at->isToday() || $at->isFuture() ? now() : $at->setTimeFrom(now());
         try {
-            $tx = $posting->expense(Account::query()->findOrFail($this->expenseAccountId), Currency::query()->findOrFail($this->currencyId), $amount, $this->description, $at);
+            $account = Account::query()->findOrFail($this->expenseAccountId);
+            $currency = Currency::query()->findOrFail($this->currencyId);
+            if ($this->editId) {
+                $old = Transaction::query()->where('type', 'expense')->findOrFail($this->editId);
+                // the day is kept unless it was changed; the time of the original stays
+                $when = $old->posted_at->toDateString() === $this->date ? $old->posted_at : $at;
+                $tx = $posting->editExpense($old, $account, $currency, $amount, $this->description, $when);
+            } else {
+                $tx = $posting->expense($account, $currency, $amount, $this->description, $at);
+            }
         } catch (InvalidArgumentException $e) {
             $this->addError('amount', $e->getMessage());
 
             return;
         }
-        $this->reset('amount', 'description');
+        $this->reset('amount', 'description', 'editId');
         $this->date = now()->toDateString();
         $this->showForm = $again;
         $this->dispatch('toast', message: __('Saved as #:n.', ['n' => $tx->number]));

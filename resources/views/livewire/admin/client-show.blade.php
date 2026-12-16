@@ -247,6 +247,35 @@
                 @endforelse
             </section>
 
+            @if ($can['manage'] && $can['backups'])
+                {{-- a client that only tried the system: empty its books so real work starts from nothing --}}
+                <section class="card lg:col-span-2 border-debit/30">
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                        <div class="min-w-0"><div class="font-extrabold text-debit">{{ __('Wipe the entered data') }}</div>
+                            <div class="text-[12.5px] text-muted">{{ __('For a client that tried the system and now starts for real. Transactions, exchanges, hawalas, closings and history are removed; users, settings, currencies and rates stay. A safety backup is made first.') }}</div></div>
+                        <button type="button" wire:click="$set('showWipe', true)" class="btn-debit btn-sm">{!! icon('trash', 'w-4 h-4') !!} {{ __('Wipe data') }}</button>
+                    </div>
+                </section>
+                <x-admin.modal show="showWipe" :title="__('Wipe the data of :name', ['name' => $tenant->name])">
+                    <form wire:submit="wipe" class="space-y-4">
+                        <p class="text-[13.5px]">{{ __('Every transaction, exchange, hawala, closing balance, notification and history line of this client will be removed, and all balances become zero. This cannot be undone from here; the safety backup made first can be restored from the list of backups.') }}</p>
+                        <label class="flex items-start gap-2.5 p-3 rounded-[10px] border border-line bg-page cursor-pointer">
+                            <input type="checkbox" wire:model="wipeAccounts" class="w-4 h-4 mt-0.5 accent-[#DC2626]">
+                            <span><span class="block font-bold text-[13.5px]">{{ __('Also remove the accounts the client made') }}</span><span class="block text-[12px] text-muted">{{ __('Customers, sarafs, banks and expense types. The cash and walk-in accounts always stay.') }}</span></span>
+                        </label>
+                        <div>
+                            <label class="field-label" for="wipe-id">{{ __('To confirm, type the client\'s id') }}: <span class="num font-extrabold text-debit" dir="ltr">{{ $tenant->id }}</span></label>
+                            <input id="wipe-id" wire:model="wipeConfirm" class="input num" dir="ltr" autocomplete="off">
+                            @error('wipeConfirm')<p class="error" role="alert">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="flex gap-2 justify-end">
+                            <button type="button" wire:click="$set('showWipe', false)" class="btn-light">{{ __('Cancel') }}</button>
+                            <button type="submit" class="btn-debit" wire:loading.attr="disabled" wire:target="wipe"><span wire:loading.remove wire:target="wipe">{{ __('Wipe data') }}</span><span wire:loading wire:target="wipe">{{ __('Working…') }}</span></button>
+                        </div>
+                    </form>
+                </x-admin.modal>
+            @endif
+
             <section class="card lg:col-span-2">
                 <div class="flex items-center justify-between px-4 py-3 border-b border-divider">
                     <span class="font-extrabold">{{ __('Imports from the old system') }}</span>

@@ -20,10 +20,9 @@
             <x-export-menu :pdf="route('export.journal', ['format' => 'pdf'] + $export)" :excel="route('export.journal', ['format' => 'xlsx'] + $export)" />
         </div>
         <div class="p-3">
-            <div class="grid grid-cols-2 lg:grid-cols-[auto_auto_minmax(0,1fr)] gap-2.5 items-end">
-                <div class="max-lg:col-span-2"><span class="field-label">{{ __('From date') }}</span><x-date-input model="from" live class="w-full" /></div>
-                <div class="max-lg:col-span-2"><span class="field-label">{{ __('To date') }}</span><x-date-input model="to" live class="w-full" /></div>
-                <div class="max-lg:col-span-2" wire:key="jacc-{{ $account ?: 'none' }}"><x-account-picker wire:model.live="account" :selected="$pickedAccount" :label="__('Account')" /></div>
+            <div class="grid grid-cols-2 lg:grid-cols-[300px_minmax(0,1fr)] gap-2.5 items-end">
+                <div class="col-span-2 lg:col-span-1"><span class="field-label">{{ __('Dates') }}</span><x-date-range from="from" to="to" /></div>
+                <div class="col-span-2 lg:col-span-1" wire:key="jacc-{{ $account ?: 'none' }}"><x-account-picker wire:model.live="account" :selected="$pickedAccount" :label="__('Account')" /></div>
             </div>
             <div class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 items-end mt-2.5">
                 <label><span class="field-label">{{ __('Currency') }}</span>
@@ -34,9 +33,6 @@
                     <select wire:model.live="user" class="select"><option value="">{{ __('All users') }}</option>@foreach ($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></label>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
-                @foreach (['today' => __('Today'), 'yesterday' => __('Yesterday'), 'week' => __('7 days'), 'month' => __('This month'), 'all' => __('All dates')] as $k => $label)
-                    <button type="button" wire:click="period('{{ $k }}')" class="chip h-7 px-2.5 border {{ $quick === $k ? 'bg-brand text-white border-brand' : 'bg-white border-line text-ink hover:border-brand/50' }}">{{ $label }}</button>
-                @endforeach
                 @if ($active)<button type="button" wire:click="clearFilters" class="chip h-7 px-2.5 text-debit hover:bg-debit-soft ms-auto">{!! icon('x', 'w-3.5 h-3.5') !!} {{ __('Clear filters') }} <span class="num">({{ $active }})</span></button>@endif
             </div>
         </div>
@@ -119,7 +115,7 @@
                 <table class="t">
                     <thead><tr>
                         <th class="w-[70px]">#</th><th>{{ __('Date') }}</th><th>{{ __('Account') }}</th><th>{{ __('Type') }}</th><th>{{ __('Description') }}</th>
-                        <th class="text-end text-credit!">{{ __('Credit') }}</th><th class="text-end text-debit!">{{ __('Debit') }}</th><th>{{ __('User') }}</th><th class="w-[120px] print:hidden"></th>
+                        <th class="text-end text-credit!">{{ __('Credit') }}</th><th class="text-end text-debit!">{{ __('Debit') }}</th><th>{{ __('User') }}</th><th class="w-[164px] print:hidden"></th>
                     </tr></thead>
                     <tbody>
                         @foreach ($txs as $tx)
@@ -150,6 +146,9 @@
                                         <x-wa-button :tx="$tx" :number="$tx->number" :has="(bool) \App\Support\WhatsApp::accountOf($tx)" class="act-btn hover:bg-credit-soft" />
                                     @endif
                                     <a href="{{ route('tx.slip', ['transaction' => $tx, 'print' => 1]) }}" target="_blank" rel="noopener" class="act-btn act-print" title="{{ __('Print slip') }}" aria-label="{{ __('Print slip') }} #{{ $tx->number }}">{!! icon('print', 'w-4 h-4') !!}</a>
+                                    @can('transactions.edit')
+                                        @if ($url = $tx->editUrl())<a href="{{ $url }}" wire:navigate class="act-btn act-edit" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} #{{ $tx->number }}">{!! icon('edit', 'w-4 h-4') !!}</a>@endif
+                                    @endcan
                                     @can('transactions.void')
                                         @if (! $voided)
                                             <button type="button" wire:click="void({{ $tx->id }})" wire:confirm="{{ __('Delete transaction #:n? Other users will be notified.', ['n' => $tx->number]) }}" class="act-btn act-del" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }} #{{ $tx->number }}">{!! icon('trash', 'w-4 h-4') !!}</button>

@@ -7,6 +7,7 @@ use App\Models\Central\Backup;
 use App\Models\Tenant;
 use App\Support\Central\Settings;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -34,21 +35,25 @@ class Backups
         return $name;
     }
 
-    public function create(Tenant $tenant, string $kind = 'manual'): Backup
+    /** Dump one client's database (and nothing else) to a gzip file. */
+    public function dumpTo(Tenant $tenant, string $path): string
     {
-        $db = $tenant->database()->getName();
-        $dir = storage_path('app/backups/'.$tenant->id);
-        is_dir($dir) || mkdir($dir, 0750, true);
-        $name = $tenant->id.'/'.$tenant->id.'-'.now()->format('Ymd-His').'-'.$kind.'.sql.gz';
-        $path = storage_path('app/backups/'.$name);
-
+        is_dir(dirname($path)) || mkdir(dirname($path), 0750, true);
         $cmd = 'set -o pipefail; "$DUMP" --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" --single-transaction --quick --routines --no-tablespaces "$DB_NAME" | gzip -6 > "$OUT"';
-        $p = Process::fromShellCommandline('bash -c '.escapeshellarg($cmd), null, $this->env() + ['DUMP' => $this->bin('mysqldump'), 'DB_NAME' => $db, 'OUT' => $path], null, 1800);
+        $p = Process::fromShellCommandline('bash -c '.escapeshellarg($cmd), null, $this->env() + ['DUMP' => $this->bin('mysqldump'), 'DB_NAME' => $tenant->database()->getName(), 'OUT' => $path], null, 1800);
         $p->run();
         if (! $p->isSuccessful() || ! is_file($path) || filesize($path) < 100) {
             @unlink($path);
             throw new RuntimeException(trim($p->getErrorOutput()) ?: 'mysqldump failed');
         }
+
+        return $path;
+    }
+
+    public function create(Tenant $tenant, string $kind = 'manual'): Backup
+    {
+        $name = $tenant->id.'/'.$tenant->id.'-'.now()->format('Ymd-His').'-'.$kind.'.sql.gz';
+        $path = $this->dumpTo($tenant, storage_path('app/backups/'.$name));
         $backup = Backup::query()->create(['tenant_id' => $tenant->id, 'file' => $name, 'size' => filesize($path), 'kind' => $kind, 'user_id' => auth()->id()]);
         if ($kind !== 'auto') {
             AdminLog::record('backup.created', $name, $tenant->id);
@@ -72,6 +77,44 @@ class Backups
         AdminLog::record('backup.restored', $backup->file.' (safety copy: '.$safety->file.')', $tenant->id);
 
         return $safety;
+    }
+
+    /**
+     * Wipe what a client entered while trying the system, so real work can start from nothing: every transaction,
+     * exchange, hawala, closing, notification and history line, and the balances. With $accounts the accounts the
+     * client made go too. Users, roles, company settings, currencies, rates and the system accounts stay.
+     * A safety backup is taken first, so the wipe can be undone from the Backups page.
+     *
+     * @return array{backup:Backup, rows:int}
+     */
+    public function wipe(Tenant $tenant, bool $accounts = false): array
+    {
+        $safety = $this->create($tenant, 'safety');
+        $rows = $tenant->run(function () use ($accounts) {
+            $db = DB::connection();
+            $schema = $db->getSchemaBuilder();
+            $n = 0;
+            $schema->disableForeignKeyConstraints();
+            try {
+                foreach (['transaction_lines', 'transactions', 'account_balances', 'exchanges', 'hawalas', 'cash_closings', 'closing_balances', 'notifications', 'activity_log'] as $table) {
+                    if ($schema->hasTable($table)) {
+                        $n += $db->table($table)->count();
+                        $db->table($table)->truncate();
+                    }
+                }
+                if ($accounts) {
+                    $n += $db->table('accounts')->where('is_system', false)->delete();
+                }
+            } finally {
+                $schema->enableForeignKeyConstraints();
+            }
+
+            return $n;
+        });
+        Cache::forget('tenant:'.$tenant->id.':pending_in');
+        AdminLog::record('client.wiped', ($accounts ? 'transactions and accounts' : 'transactions').', '.$rows.' rows (safety copy: '.$safety->file.')', $tenant->id);
+
+        return ['backup' => $safety, 'rows' => $rows];
     }
 
     public function delete(Backup $backup): void

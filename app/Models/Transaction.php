@@ -33,6 +33,33 @@ class Transaction extends Model
         return $this->morphTo();
     }
 
+    public function voider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'voided_by');
+    }
+
+    public function editor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    /**
+     * Where this transaction is changed: a credit, debit or transfer in the entry dialog, an expense in the expense
+     * dialog. Exchanges and hawalas are deleted and entered again (null).
+     */
+    public function editUrl(): ?string
+    {
+        if ($this->status !== self::POSTED) {
+            return null;
+        }
+        $lines = $this->relationLoaded('lines') ? $this->lines->count() : $this->lines()->count();
+        if (in_array($this->type, ['deposit', 'withdrawal', 'transfer'], true) && $lines === 2) {
+            return route('entries.create', ['edit' => $this->id]);
+        }
+
+        return $this->type === 'expense' && $lines === 2 ? route('expenses.index', ['edit' => $this->id]) : null;
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
