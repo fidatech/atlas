@@ -28,7 +28,7 @@
             <span class="w-10 h-10 rounded-xl bg-brand text-page flex items-center justify-center font-extrabold text-lg">{{ mb_substr($company, 0, 1) }}</span>
             <span class="min-w-0">
                 <span class="block font-extrabold text-[15px] truncate">{{ $company }}</span>
-                <span class="block text-xs text-[#5E6F74]">{{ __('Atlas · sarafi accounting') }}</span>
+                <span class="block text-xs text-[#5E6F74]">{{ __('Fida ERP · sarafi accounting') }}</span>
             </span>
         </a>
         @foreach (Nav::sections() as $section)

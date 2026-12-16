@@ -1,4 +1,4 @@
-<x-layouts::guest :title="__('Subscription ended')">
+<x-layouts::guest :title="__('Subscription ended')" :brand="$company">
     <div class="card p-6 text-center">
         <x-tone-icon icon="clock" tone="debit" class="mx-auto mb-4" size="w-14 h-14" />
         <h1 class="font-extrabold text-[19px] mb-2">{{ __('Subscription ended') }}</h1>

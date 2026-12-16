@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Tenant\AuthController;
 use App\Http\Middleware\CentralOnly;
 use App\Http\Middleware\CheckSubscription;
 use App\Http\Middleware\SetLocale;
@@ -21,10 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function () {
             Route::middleware(['web', CentralOnly::class])->group(base_path('routes/web.php'));
             foreach (config('tenancy.central_domains') as $domain) {
-                Route::middleware('web')->domain($domain)->group(function () {
-                    Route::redirect('/', '/admin');
-                    Route::get('/language/{locale}', [AuthController::class, 'language']);
-                });
+                Route::middleware(['web', 'locale'])->domain($domain)->group(base_path('routes/site.php'));
             }
         },
     )

@@ -23,7 +23,7 @@ class AuthController extends Controller
 
         // Old-system users sign in with the same email and password; a few typed a user name, so accept either.
         $field = str_contains($data['email'], '@') ? 'email' : 'name';
-        if (! Auth::attempt([$field => $data['email'], 'password' => $data['password'], 'is_active' => true], true)) {
+        if (! Auth::attempt([$field => $data['email'], 'password' => $data['password'], 'is_active' => true], $request->boolean('remember'))) {
             return back()->withInput($request->only('email'))->withErrors(['email' => __('Email or password is wrong.')]);
         }
         $request->session()->regenerate();
