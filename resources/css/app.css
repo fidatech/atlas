@@ -34,9 +34,9 @@
     --color-credit: #15803D;
     --color-credit-soft: #E3EFE7;
     --color-credit-ink: #14532D;
-    --color-debit: #C2410C;
-    --color-debit-soft: #FBE9DF;
-    --color-debit-ink: #9A3412;
+    --color-debit: #DC2626;
+    --color-debit-soft: #FDE7E7;
+    --color-debit-ink: #991B1B;
     --color-page: #F1F5F7;
     --color-line: #DCE4E8;
     --color-divider: #EAF0F2;
@@ -104,10 +104,10 @@
     @media (min-width: 1024px) { .multi-grid { grid-template-columns: 26px minmax(0, 1.5fr) 128px 140px 92px minmax(0, 1.2fr) 88px; } }
     .side-select { @apply font-bold; }
     .side-select[data-v='credit'] { @apply bg-[#F0F9F3] border-credit/40 text-credit; }
-    .side-select[data-v='debit'] { @apply bg-[#FDF3EE] border-debit/40 text-debit; }
+    .side-select[data-v='debit'] { @apply bg-[#FEF2F2] border-debit/40 text-debit; }
     .btn-brand { @apply btn bg-brand text-white hover:bg-[#0B3D4C] shadow-[0_4px_12px_-4px_rgba(14,74,92,.6)]; }
     .btn-credit { @apply btn bg-credit text-white hover:bg-[#126A33] shadow-[0_4px_12px_-4px_rgba(21,128,61,.55)]; }
-    .btn-debit { @apply btn bg-debit text-white hover:bg-[#A9380A] shadow-[0_4px_12px_-4px_rgba(194,65,12,.55)]; }
+    .btn-debit { @apply btn bg-debit text-white hover:bg-[#B91C1C] shadow-[0_4px_12px_-4px_rgba(220,38,38,.55)]; }
     .btn-accent { @apply btn bg-accent text-ink hover:bg-[#DA952D]; }
     .btn-ghost { @apply btn bg-white border-[#D5DEE3] text-ink hover:border-brand/50 hover:text-brand; }
     .btn-light { @apply btn bg-[#F3F6F7] border-line text-ink hover:bg-line; }

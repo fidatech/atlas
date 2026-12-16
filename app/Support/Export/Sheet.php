@@ -14,19 +14,25 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** A real Excel file (.xlsx), streamed: title lines, a bold header row, rows with true numbers, a bold total row. */
 class Sheet
 {
+    private const GREEN = '15803D';
+
+    private const RED = 'DC2626';
+
     /**
      * @param  list<string>  $meta  lines above the table
      * @param  list<string>  $head
      * @param  iterable<list<mixed>>  $rows  numbers as int/float so Excel can sum them
      * @param  list<mixed>|null  $foot
      * @param  list<int>  $widths  column widths in characters
+     * @param  array<int,string>  $tones  column => credit (green), debit (red), signed (by sign), word (by the sign of the column before)
+     * @param  int  $boldLast  how many of the last rows are totals
      */
-    public static function download(string $name, array $meta, array $head, iterable $rows, ?array $foot = null, array $widths = []): StreamedResponse
+    public static function download(string $name, array $meta, array $head, iterable $rows, ?array $foot = null, array $widths = [], array $tones = [], int $boldLast = 0): StreamedResponse
     {
         $file = preg_replace('/[^\pL\pN\-_ .]+/u', '', $name).'.xlsx';
         $rtl = SetLocale::isRtl();
 
-        return response()->streamDownload(function () use ($meta, $head, $rows, $foot, $widths, $rtl) {
+        return response()->streamDownload(function () use ($meta, $head, $rows, $foot, $widths, $rtl, $tones, $boldLast) {
             $options = new Options;
             foreach ($widths as $i => $w) {
                 $options->setColumnWidth($w, $i + 1);
@@ -41,12 +47,44 @@ class Sheet
                 $writer->addRow($row([$line], $i === 0 ? new Style(fontBold: true, fontSize: 14) : null));
             }
             $writer->addRow($row(['']));
-            $writer->addRow($row($head, new Style(fontBold: true, backgroundColor: 'E2EEF1')));
-            foreach ($rows as $r) {
-                $writer->addRow($row($r));
+            $writer->addRow(new Row(array_map(fn ($v, $i) => Cell::fromValue($v ?? '', new Style(fontBold: true, backgroundColor: 'E2EEF1',
+                fontColor: match ($tones[$i] ?? '') {
+                    'credit' => self::GREEN, 'debit' => self::RED, default => Style::DEFAULT_FONT_COLOR
+                })), array_values($head), array_keys(array_values($head)))));
+            // green for credit, red for debit; a signed figure is written without its minus and coloured by its side
+            $styles = [];
+            $style = function (string $tone, bool $strong) use (&$styles): ?Style {
+                $key = $tone.($strong ? 'b' : '');
+
+                return $styles[$key] ??= match (true) {
+                    $tone === 'credit' => new Style(fontBold: true, fontColor: self::GREEN, backgroundColor: $strong ? 'E2EEF1' : null),
+                    $tone === 'debit' => new Style(fontBold: true, fontColor: self::RED, backgroundColor: $strong ? 'E2EEF1' : null),
+                    $strong => new Style(fontBold: true, backgroundColor: 'E2EEF1'),
+                    default => null,
+                };
+            };
+            $coloured = function (array $r, bool $strong) use ($tones, $style): Row {
+                $r = array_values($r);
+                $cells = [];
+                foreach ($r as $i => $v) {
+                    $tone = match ($tones[$i] ?? '') {
+                        'credit' => 'credit', 'debit' => 'debit',
+                        'signed' => is_numeric($v) && (float) $v != 0.0 ? ((float) $v > 0 ? 'credit' : 'debit') : '',
+                        'word' => is_numeric($r[$i - 1] ?? null) && (float) $r[$i - 1] != 0.0 ? ((float) $r[$i - 1] > 0 ? 'credit' : 'debit') : '',
+                        default => '',
+                    };
+                    $cells[] = Cell::fromValue(($tones[$i] ?? '') === 'signed' && is_numeric($v) ? abs((float) $v) : ($v ?? ''), $style($tone, $strong));
+                }
+
+                return new Row($cells);
+            };
+            $rows = is_array($rows) ? $rows : iterator_to_array($rows);
+            $n = count($rows);
+            foreach (array_values($rows) as $i => $r) {
+                $writer->addRow($coloured($r, $i >= $n - $boldLast));
             }
             if ($foot) {
-                $writer->addRow($row($foot, $bold));
+                $writer->addRow($coloured($foot, true));
             }
             $writer->close();
         }, $file, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);

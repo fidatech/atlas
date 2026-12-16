@@ -8,7 +8,7 @@
         </label>
     </div>
 
-    @php $toneColor = ['brand' => '#0E4A5C', 'accent' => '#B97A14', 'credit' => '#15803D', 'debit' => '#C2410C', 'muted' => '#56666E']; @endphp
+    @php $toneColor = ['brand' => '#0E4A5C', 'accent' => '#B97A14', 'credit' => '#15803D', 'debit' => '#DC2626', 'muted' => '#56666E']; @endphp
     @foreach ($groups as $group)
         <section x-show="!q.trim() || [...$el.querySelectorAll('[data-hit]')].some((e) => e.dataset.find.includes(q.trim().toLowerCase()))" aria-labelledby="hub-{{ $loop->index }}">
             <header class="flex items-center gap-2.5 mb-2.5">

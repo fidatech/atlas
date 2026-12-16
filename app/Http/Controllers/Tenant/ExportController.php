@@ -7,7 +7,9 @@ use App\Http\Middleware\SetLocale;
 use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Reports\Balances;
 use App\Livewire\Tenant\Reports\Cash;
+use App\Livewire\Tenant\Reports\Movement;
 use App\Livewire\Tenant\Reports\Profit;
+use App\Livewire\Tenant\Reports\UsdBalances;
 use App\Models\Account;
 use App\Models\Currency;
 use App\Models\Exchange;
@@ -44,7 +46,7 @@ class ExportController extends Controller
     }
 
     /** One table → PDF or Excel. $cols: [label, align, width%]; numbers in $rows are decimal strings. */
-    private function table(string $format, string $title, array $meta, array $cols, array $rows, ?array $foot, array $numeric, bool $landscape = false): Response
+    private function table(string $format, string $title, array $meta, array $cols, array $rows, ?array $foot, array $numeric, bool $landscape = false, array $tones = [], int $boldLast = 0): Response
     {
         $name = $title.' '.now()->cal();
         abort_if($format === 'xlsx' && ! class_exists(\ZipArchive::class), 503, 'zip');
@@ -53,9 +55,16 @@ class ExportController extends Controller
             $conv = fn (array $r) => array_map(fn ($v, $i) => in_array($i, $numeric, true) ? Sheet::num($v, true) : (string) ($v ?? ''), $r, array_keys($r));
 
             return Sheet::download($name, array_merge([$this->company()['company'].' — '.$title], $meta), array_column($cols, 0),
-                array_map($conv, $rows), $foot ? $conv($foot) : null, array_map(fn ($c) => (int) round(($c[2] ?? 12) * 1.1), $cols));
+                array_map($conv, $rows), $foot ? $conv($foot) : null, array_map(fn ($c) => (int) round(($c[2] ?? 12) * 1.1), $cols), $tones, $boldLast);
         }
-        $fmt = fn (array $r) => array_map(fn ($v, $i) => in_array($i, $numeric, true) ? ((float) $v == 0.0 ? '' : money($v)) : $v, $r, array_keys($r));
+        // a signed column (a balance) prints without the minus: its colour and the word say which side it is
+        $fmt = fn (array $r) => array_map(fn ($v, $i) => in_array($i, $numeric, true) ? ((float) $v == 0.0 ? '' : money(($tones[$i] ?? '') === 'signed' ? ltrim((string) $v, '-') : $v)) : $v, $r, array_keys($r));
+        $tone = fn (array $r) => array_map(fn ($v, $i) => match ($tones[$i] ?? '') {
+            'credit' => 'credit', 'debit' => 'debit',
+            'signed' => is_numeric($v) && (float) $v != 0.0 ? ((float) $v > 0 ? 'credit' : 'debit') : '',
+            'word' => is_numeric($r[$i - 1] ?? null) && (float) $r[$i - 1] != 0.0 ? ((float) $r[$i - 1] > 0 ? 'credit' : 'debit') : '',   // "Credit"/"Debit" beside a signed figure
+            default => '',
+        }, $r, array_keys($r));
 
         // "Label: value" lines: keep each left-to-right value (dates, phones, codes) in one piece
         $meta = array_map(function (string $line) {
@@ -66,6 +75,7 @@ class ExportController extends Controller
 
         return Pdf::view('exports.table', $this->company() + [
             'title' => $title, 'meta' => $meta, 'cols' => $cols, 'rows' => array_map($fmt, $rows), 'foot' => $foot ? $fmt($foot) : null,
+            'rowTones' => array_map($tone, $rows), 'footTones' => $foot ? $tone($foot) : [], 'tones' => $tones, 'boldLast' => $boldLast,
         ], $name, 'A4', $landscape ? 'L' : 'P');
     }
 
@@ -102,7 +112,7 @@ class ExportController extends Controller
 
         return $this->table($format, __('Account statement').' '.$account->name.' '.$currency->code, $meta, [
             [__('Date'), 'l', 14], ['#', 'l', 7], [__('Type'), 'l', 11], [__('Description'), 'l', 29], [__('Credit'), 'r', 13], [__('Debit'), 'r', 13], [__('Balance'), 'r', 13],
-        ], $rows, ['', '', '', __('Total'), $cr, $dr, $closing], [4, 5, 6]);
+        ], $rows, ['', '', '', __('Total'), $cr, $dr, $closing], [4, 5, 6], false, [4 => 'credit', 5 => 'debit', 6 => 'signed']);
     }
 
     public function journal(Request $request, string $format): Response
@@ -130,7 +140,7 @@ class ExportController extends Controller
 
         return $this->table($format, __('Journal'), $meta, [
             [__('Date'), 'l', 13], ['#', 'l', 6], [__('Type'), 'l', 10], [__('Account'), 'l', 20], [__('Description'), 'l', 23], [__('Currency'), 'l', 6], [__('Credit'), 'r', 11], [__('Debit'), 'r', 11],
-        ], $rows, null, [6, 7], true);
+        ], $rows, null, [6, 7], true, [6 => 'credit', 7 => 'debit']);
     }
 
     public function balances(Request $request, string $side, string $format): Response
@@ -149,7 +159,50 @@ class ExportController extends Controller
 
         return $this->table($format, $title.' '.$currency->code, [__('Currency').': '.$currency->code.' — '.$currency->name(), __('Accounts').': '.count($rows)], [
             ['', 'l', 5], [__('No.'), 'l', 8], [__('Name'), 'l', 34], [__('Type'), 'l', 12], [__('Phone'), 'l', 18], [__('Grade'), 'l', 7], [__('Amount').' '.$currency->code, 'r', 16],
-        ], $rows, ['', '', __('Total'), '', '', '', $total], [6]);
+        ], $rows, ['', '', __('Total'), '', '', '', $total], [6], false, [6 => $side === 'debtors' ? 'debit' : 'credit']);
+    }
+
+    /** Last balance of each account in dollars, all its currencies added up at today's rates. */
+    public function usdBalances(Request $request, string $format): Response
+    {
+        $format = $this->format($format);
+        $d = UsdBalances::compute(['type' => $request->query('type'), 'side' => $request->query('side'), 'sort' => $request->query('sort'), 'q' => $request->query('q')]);
+        $word = fn (string $net) => bccomp($net, '0', 2) === 0 ? '' : (bccomp($net, '0', 2) > 0 ? __('Credit') : __('Debit'));
+        $rows = [];
+        foreach ($d['accounts'] as $a) {
+            $parts = implode(' · ', array_map(fn ($p) => (bccomp($p['amount'], '0', 4) > 0 ? '+' : '−').money(ltrim($p['amount'], '-'), 0).' '.$p['code'], $a['parts']));
+            $rows[] = [$a['number'], $a['name'], __('account.'.$a['type']), $parts, $a['credit'], $a['debit'], $a['net'], $word($a['net'])];
+        }
+        $meta = [__('Date').': '.cal_date(now()), __('Accounts').': '.count($rows), __('Every balance valued at today\'s rate.').' '.__('All amounts in US dollars')];
+
+        return $this->table($format, __('Final balances in dollars'), $meta, [
+            [__('No.'), 'l', 8], [__('Account'), 'l', 24], [__('Type'), 'l', 9], [__('Balance in each currency'), 'l', 30], [__('Credit').' $', 'r', 12], [__('Debit').' $', 'r', 12], [__('Final balance').' $', 'r', 13], ['', 'l', 7],
+        ], $rows, ['', __('Total'), '', '', $d['credit'], $d['debit'], $d['net'], $word($d['net'])], [4, 5, 6], true, [4 => 'credit', 5 => 'debit', 6 => 'signed', 7 => 'word']);
+    }
+
+    /** Account movements: what each account was credited and debited between two dates, per currency. */
+    public function movement(Request $request, string $format): Response
+    {
+        $format = $this->format($format);
+        $d = Movement::compute(['from' => $request->query('from'), 'to' => $request->query('to'), 'type' => $request->query('type'), 'currency' => $request->query('c'), 'q' => $request->query('q')]);
+        $rows = [];
+        foreach ($d['accounts'] as $a) {
+            foreach ($a['rows'] as $i => $r) {
+                // on paper the account is named once per block; in Excel on every row, so the sheet can be sorted and filtered
+                $named = $format === 'xlsx' || $i === 0;
+                $rows[] = [$named ? $a['number'] : '', $named ? $a['name'] : '', $named ? __('account.'.$a['type']) : '', $r['currency']->code, $r['credit'], $r['debit'], $r['net'],
+                    bccomp($r['net'], '0', 4) === 0 ? '' : (bccomp($r['net'], '0', 4) > 0 ? __('Credit') : __('Debit')), $r['n']];
+            }
+        }
+        foreach ($d['totals'] as $i => $t) {
+            $rows[] = ['', __('Total').' '.$t['currency']->code, '', $t['currency']->code, $t['credit'], $t['debit'], $t['net'],
+                bccomp($t['net'], '0', 4) === 0 ? '' : (bccomp($t['net'], '0', 4) > 0 ? __('Credit') : __('Debit')), $t['n']];
+        }
+        $meta = [__('Period').': '.cal_date($d['from']).' → '.cal_date($d['to']), __('Accounts').': '.$d['accounts']->count().' · '.__('Entries').': '.$d['count']];
+
+        return $this->table($format, __('Account movements'), $meta, [
+            [__('No.'), 'l', 8], [__('Account'), 'l', 26], [__('Type'), 'l', 9], [__('Currency'), 'l', 8], [__('Credit'), 'r', 13], [__('Debit'), 'r', 13], [__('Difference'), 'r', 13], ['', 'l', 6], [__('Entries'), 'r', 6],
+        ], $rows, null, [4, 5, 6], false, [4 => 'credit', 5 => 'debit', 6 => 'signed', 7 => 'word'], $d['totals']->count());
     }
 
     public function cash(Request $request, string $format): Response
@@ -160,7 +213,7 @@ class ExportController extends Controller
 
         return $this->table($format, __('Cash'), [__('Date').': '.cal_date($d['day'])], [
             [__('Currency'), 'l', 10], [__('Name'), 'l', 22], [__('In the till'), 'r', 18], [__('In').' ↑', 'r', 16], [__('Out').' ↓', 'r', 16], ['USD', 'r', 18],
-        ], $rows, ['', __('Total'), '', '', '', $d['totalUsd']], [2, 3, 4, 5]);
+        ], $rows, ['', __('Total'), '', '', '', $d['totalUsd']], [2, 3, 4, 5], false, [3 => 'credit', 4 => 'debit']);
     }
 
     public function profit(Request $request, string $format): Response
@@ -182,7 +235,7 @@ class ExportController extends Controller
 
         return $this->table($format, __('Profit & loss'), [__('Period').': '.cal_date($from).' → '.cal_date($to), __('All amounts in US dollars')], [
             [__('Description'), 'l', 56], [__('Income'), 'r', 22], [__('Expenses'), 'r', 22],
-        ], $rows, [__('Net profit'), $p['net'], ''], [1, 2]);
+        ], $rows, [__('Net profit'), $p['net'], ''], [1, 2], false, [1 => 'credit', 2 => 'debit']);
     }
 
     /** The slip of one transaction: a printable page, or ?pdf=1 for a PDF. ?w=80 for a receipt printer. */
