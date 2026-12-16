@@ -129,7 +129,7 @@ class Create extends Component
         $currencies = Lookups::currencies();
 
         return view('livewire.tenant.entries.create', compact('account', 'to', 'balance', 'after', 'currencies'))
-            ->title($this->editId ? __('Edit entry') : ($this->mode === 'transfer' ? __('Transfer') : __('New entry')))
+            ->title($this->editId ? __('Edit entry') : __('Transactions'))
             ->layoutData(['back' => $account ? route('accounts.show', $account) : route('dashboard')]);
     }
 }
