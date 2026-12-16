@@ -98,6 +98,13 @@
     .hub-tile-foot { @apply mt-auto pt-3 flex items-center justify-between text-[12.5px] font-bold; color: var(--t); }
     .hub-tile-arrow { @apply w-7 h-7 rounded-full flex items-center justify-center transition-colors; background: color-mix(in srgb, var(--t) 10%, white); }
     .hub-tile:hover .hub-tile-arrow, .hub-tile:focus-visible .hub-tile-arrow { background: var(--t); @apply text-white; }
+    /* Transactions page: the four big buttons, and the rows of "multiple entries" */
+    .tx-open { @apply flex items-center gap-3 rounded-[13px] text-white p-3 lg:p-3.5 transition active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink; }
+    .multi-grid { @apply grid gap-2; grid-template-columns: 1fr 1fr 84px; }
+    @media (min-width: 1024px) { .multi-grid { grid-template-columns: 26px minmax(0, 1.5fr) 128px 140px 92px minmax(0, 1.2fr) 88px; } }
+    .side-select { @apply font-bold; }
+    .side-select[data-v='credit'] { @apply bg-[#F0F9F3] border-credit/40 text-credit; }
+    .side-select[data-v='debit'] { @apply bg-[#FDF3EE] border-debit/40 text-debit; }
     .btn-brand { @apply btn bg-brand text-white hover:bg-[#0B3D4C] shadow-[0_4px_12px_-4px_rgba(14,74,92,.6)]; }
     .btn-credit { @apply btn bg-credit text-white hover:bg-[#126A33] shadow-[0_4px_12px_-4px_rgba(21,128,61,.55)]; }
     .btn-debit { @apply btn bg-debit text-white hover:bg-[#A9380A] shadow-[0_4px_12px_-4px_rgba(194,65,12,.55)]; }
