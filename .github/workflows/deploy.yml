@@ -303,9 +303,13 @@ jobs:
           fi
           [ -e public/storage ] || "$PHP" artisan storage:link || true
           if [ "$DEMO" = "1" ]; then "$PHP" artisan atlas:demo demo --fresh 2>&1 | tail -3; fi
+          # Livewire's script as a plain file: the web server sends it (compressed, cached) without starting PHP
+          "$PHP" artisan livewire:publish --assets >/dev/null 2>&1 || true
           "$PHP" artisan config:cache
           "$PHP" artisan route:cache
           "$PHP" artisan view:cache
+          "$PHP" artisan event:cache >/dev/null 2>&1 || true
+          "$PHP" artisan atlas:bench demo 2>/dev/null | grep '^Bench' || true
           line="* * * * * cd $HOME/$APP_DIR && $PHP artisan schedule:run >> /dev/null 2>&1"
           { crontab -l 2>/dev/null | grep -vF "cd $HOME/$APP_DIR && " || true; echo "$line"; } | crontab -
           "$PHP" artisan up
@@ -320,6 +324,11 @@ jobs:
           for url in "https://$DOMAIN/admin/login" "http://$DOMAIN/admin/login" "https://demo.$DOMAIN/login" "http://demo.$DOMAIN/login"; do
             echo "$url → $(curl -s -o /tmp/a.html -w '%{http_code}' -L --max-time 25 "$url" || echo fail) $(grep -o '<title>[^<]*' /tmp/a.html 2>/dev/null | head -1)" | tee -a report.txt
           done
+          # how long the server itself works on a page (asked from the server, so the line to it does not count), and from here
+          ssh server "for i in 1 2 3; do curl -s -o /dev/null -D /tmp/h.txt -w 'Speed (on the server): first byte %{time_starttransfer}s, whole page %{time_total}s, %{size_download} bytes' --max-time 25 'https://demo.$DOMAIN/login'; echo \" | \$(grep -i '^server-timing' /tmp/h.txt | tr -d '\r' | cut -c1-160)\"; done" | tee -a report.txt || true
+          for i in 1 2; do curl -s -o /dev/null -D /tmp/h.txt -w 'Speed (from GitHub): connect %{time_connect}s, TLS %{time_appconnect}s, first byte %{time_starttransfer}s, whole page %{time_total}s' --compressed --max-time 25 "https://demo.$DOMAIN/login"; echo " | $(grep -iE '^(cf-cache-status|content-encoding|server):' /tmp/h.txt | tr -d '\r' | tr '\n' ' ')"; done | tee -a report.txt || true
+          curl -s -o /dev/null -w 'Speed (Livewire script): %{http_code} %{size_download} bytes, first byte %{time_starttransfer}s' --compressed --max-time 25 "https://demo.$DOMAIN$(curl -s --max-time 25 "https://demo.$DOMAIN/login" | grep -o '/[a-z0-9/_-]*livewire[a-z.]*\.js[^"]*' | head -1)" | tee -a report.txt || true
+          echo | tee -a report.txt
           ssh server "cd ~/$APP_DIR && grep -h 'production.ERROR' storage/logs/*.log 2>/dev/null | tail -2 | cut -c1-300" | sed 's/^/Log: /' | tee -a report.txt || true
 
       - name: Switch on again if something failed
