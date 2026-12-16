@@ -27,43 +27,58 @@
 <a href="#main" class="skip-link">{{ __('Skip to the content') }}</a>
 
 {{-- Sidebar: short list of places; reports and administration live on their own pages --}}
-<aside id="sidebar" class="fixed inset-y-0 start-0 z-50 w-[224px] bg-side border-e border-side-line flex flex-col transition-transform print:hidden
+<aside id="sidebar" class="fixed inset-y-0 start-0 z-50 w-[264px] bg-white border-e border-[#E9EDF3] flex flex-col transition-transform print:hidden
               max-lg:translate-x-[calc(100%*var(--dir))] lg:translate-x-0"
-       :class="drawer && 'max-lg:translate-x-0! shadow-[0_14px_38px_rgba(18,28,45,.18)]'" style="--dir: {{ $rtl ? 1 : -1 }}">
-    <a href="{{ route('dashboard') }}" wire:navigate class="h-[60px] shrink-0 flex items-center gap-2.5 px-4 border-b border-side-line">
-        <x-company-badge :name="$company" size="w-9 h-9" text="text-base" />
-        <span class="min-w-0">
-            <span class="block font-extrabold text-[14.5px] leading-tight truncate">{{ $company }}</span>
-            <span class="block text-[11px] text-[#5E6F74] truncate">{{ __('Fida ERP · sarafi accounting') }}</span>
-        </span>
+       :class="drawer && 'max-lg:translate-x-0! shadow-[0_14px_38px_rgba(18,28,45,.18)]'" style="--dir: {{ $rtl ? 1 : -1 }}" aria-label="{{ __('Menu') }}">
+    <a href="{{ route('dashboard') }}" wire:navigate class="brand-stacked shrink-0" title="{{ $company }}">
+        <span class="brand-mark"><x-company-badge :name="$company" size="w-16 h-16" text="text-[26px]" /></span>
+        <span class="brand-name">{{ $company }}</span>
     </a>
-    <nav class="flex-1 overflow-y-auto px-2.5 py-3 space-y-0.5" aria-label="{{ __('Menu') }}">
-        <div class="px-2.5 pb-1.5 text-[10.5px] font-extrabold tracking-wide text-[#5E6F74] uppercase">{{ __('Menu') }}</div>
-        @foreach (array_filter(Nav::main(), [Nav::class, 'allowed']) as $item)
-            <a href="{{ route($item['route']) }}" wire:navigate class="side-link" @if (Nav::active($item)) aria-current="page" @endif>
-                {!! icon($item['icon'], 'w-[18px] h-[18px] shrink-0') !!}
-                <span class="flex-1 truncate">{{ $item['label'] }}</span>
-                @if ($item['route'] === 'hawalas.index' && $pendingIn)
-                    <span class="min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-ink text-[11px] font-extrabold inline-flex items-center justify-center num">{{ $pendingIn }}</span>
-                @endif
-            </a>
-        @endforeach
-    </nav>
-    <div class="p-3 border-t border-side-line space-y-2.5">
-        @can('transactions.create')
-            <a href="{{ route('entries.create') }}" wire:navigate class="btn-accent btn-sm w-full h-10">{!! icon('plus', 'w-4 h-4') !!} {{ __('New entry') }}</a>
-        @endcan
-        <a href="{{ route('profile') }}" wire:navigate class="flex items-center gap-2.5 px-1.5 py-1 rounded-[10px] hover:bg-[#F3F7F8]">
-            <span class="w-8 h-8 rounded-full bg-brand-soft text-brand font-extrabold text-[13px] flex items-center justify-center shrink-0">{{ mb_substr($user->name, 0, 1) }}</span>
-            <span class="min-w-0"><span class="block text-[12.5px] font-bold truncate">{{ $user->name }}</span><span class="block text-[11px] text-muted truncate">{{ __($user->getRoleNames()->first() ?? '') }}</span></span>
+    <div class="flex-1 overflow-y-auto pt-1 pb-5" style="scrollbar-width: thin">
+        {{-- phone drawer: who is signed in --}}
+        <a href="{{ route('profile') }}" wire:navigate class="lg:hidden flex items-center gap-3 mx-4 mt-2 mb-1 p-3 rounded-[16px] bg-[#F3F7F8]">
+            <span class="w-11 h-11 rounded-full bg-brand-soft text-brand font-extrabold flex items-center justify-center shrink-0">{{ mb_substr($user->name, 0, 1) }}</span>
+            <span class="min-w-0"><strong class="block text-[14px] truncate">{{ $user->name }}</strong><small class="block text-[12px] text-muted truncate" dir="ltr">{{ $user->email }}</small></span>
         </a>
+        <ul class="sidebar-menu">
+            @foreach (Nav::tree($pendingIn) as $item)
+                @if (isset($item['heading']))
+                    <li class="menu-heading"><span>{{ $item['heading'] }}</span></li>
+                @elseif (isset($item['children']))
+                    <li class="menu-item has-sub" x-data="{ open: {{ $item['open'] ? 'true' : 'false' }} }">
+                        <button type="button" class="menu-link" @click="open = !open" :aria-expanded="open" aria-controls="menu-{{ $loop->index }}">
+                            <span class="menu-icon">{!! fa($item['icon']) !!}</span><span class="menu-text">{{ $item['label'] }}</span>
+                            @if (! empty($item['badge']))<span class="menu-badge num">{{ $item['badge'] }}</span>@endif
+                            {!! fa('chevron-right', 'menu-arrow') !!}
+                        </button>
+                        <ul class="menu-sub" id="menu-{{ $loop->index }}" x-show="open" @if (! $item['open']) x-cloak @endif x-collapse.duration.200ms>
+                            @foreach ($item['children'] as $child)
+                                <li><a class="menu-sublink {{ $child['current'] ? 'active' : '' }}" href="{{ $child['url'] }}" wire:navigate @if ($child['current']) aria-current="page" @endif>{{ $child['label'] }}</a></li>
+                            @endforeach
+                        </ul>
+                    </li>
+                @else
+                    <li class="menu-item {{ $item['current'] ? 'active' : '' }}">
+                        <a class="menu-link" href="{{ $item['url'] }}" wire:navigate @if ($item['current']) aria-current="page" @endif>
+                            <span class="menu-icon">{!! fa($item['icon']) !!}</span><span class="menu-text">{{ $item['label'] }}</span>
+                            @if (! empty($item['badge']))<span class="menu-badge num">{{ $item['badge'] }}</span>@endif
+                        </a>
+                    </li>
+                @endif
+            @endforeach
+        </ul>
     </div>
+    @can('transactions.create')
+        <div class="p-3 border-t border-[#E9EDF3]">
+            <a href="{{ route('entries.create') }}" wire:navigate class="btn-accent w-full">{!! fa('plus') !!} {{ __('New entry') }}</a>
+        </div>
+    @endcan
 </aside>
 <div x-cloak x-show="drawer" x-transition.opacity class="fixed inset-0 z-40 bg-ink/40 lg:hidden" @click="drawer = false"></div>
 
-<div class="lg:ps-[224px] min-h-dvh flex flex-col">
+<div class="lg:ps-[264px] min-h-dvh flex flex-col">
     {{-- Top bar --}}
-    <header class="sticky top-0 z-30 h-[60px] bg-white/92 backdrop-blur border-b border-line print:hidden">
+    <header class="sticky top-0 z-30 h-[64px] bg-white/92 backdrop-blur border-b border-line print:hidden">
         <div class="h-full flex items-center gap-2.5 px-3 lg:px-6">
                         @isset($back)
                 <a href="{{ $back }}" wire:navigate class="icon-btn w-10 h-10 lg:hidden" aria-label="{{ __('Back') }}">{!! icon('back', 'w-5 h-5 '.($rtl ? '' : 'rotate-180')) !!}</a>

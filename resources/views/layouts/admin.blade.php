@@ -21,7 +21,7 @@
 <body class="min-h-dvh" x-data="{ drawer: false }" x-on:keydown.window.escape="drawer = false">
 <a href="#main" class="skip-link">{{ __('Skip to the content') }}</a>
 
-<aside class="fixed inset-y-0 start-0 z-50 w-[232px] bg-white border-e border-side-line flex flex-col transition-transform print:hidden
+<aside class="fixed inset-y-0 start-0 z-50 w-[264px] bg-white border-e border-side-line flex flex-col transition-transform print:hidden
               max-lg:translate-x-[calc(100%*var(--dir))] lg:translate-x-0"
        :class="drawer && 'max-lg:translate-x-0! shadow-[0_14px_38px_rgba(18,28,45,.18)]'" style="--dir: {{ $rtl ? 1 : -1 }}">
     <a href="{{ route('admin.home') }}" wire:navigate class="h-[60px] shrink-0 flex items-center gap-2.5 px-4 border-b border-side-line">
@@ -32,20 +32,25 @@
         </span>
     </a>
     <nav class="flex-1 overflow-y-auto px-2.5 py-2" aria-label="{{ __('Menu') }}">
+        <ul class="sidebar-menu px-0.5!">
         @foreach ($menu as $heading => $items)
-            <div class="px-2.5 pt-3 pb-1 text-[10.5px] font-extrabold tracking-wide text-[#5E6F74] uppercase">{{ $heading }}</div>
+            <li class="menu-heading"><span>{{ $heading }}</span></li>
             @foreach ($items as [$label, $menuIcon, $route, $match, $ability, $count])
-                <a href="{{ route($route) }}" wire:navigate class="side-link" @if (request()->routeIs(...explode('|', $match))) aria-current="page" @endif>
-                    {!! icon($menuIcon, 'w-[18px] h-[18px] shrink-0') !!}<span class="flex-1 truncate">{{ $label }}</span>
-                    @if ($count)<span class="min-w-[20px] h-5 px-1.5 rounded-full bg-debit text-white text-[11px] font-extrabold inline-flex items-center justify-center num">{{ $count }}</span>@endif
-                </a>
+                @php $on = request()->routeIs(...explode('|', $match)); @endphp
+                <li class="menu-item {{ $on ? 'active' : '' }}">
+                    <a href="{{ route($route) }}" wire:navigate class="menu-link" @if ($on) aria-current="page" @endif>
+                        <span class="menu-icon">{!! icon($menuIcon, 'w-[17px] h-[17px]') !!}</span><span class="menu-text">{{ $label }}</span>
+                        @if ($count)<span class="menu-badge num bg-debit! text-white!">{{ $count }}</span>@endif
+                    </a>
+                </li>
             @endforeach
         @endforeach
+        </ul>
     </nav>
 </aside>
 <div x-cloak x-show="drawer" x-transition.opacity class="fixed inset-0 z-40 bg-ink/40 lg:hidden" @click="drawer = false"></div>
 
-<div class="lg:ps-[232px] min-h-dvh flex flex-col">
+<div class="lg:ps-[264px] min-h-dvh flex flex-col">
     <header class="sticky top-0 z-30 h-[60px] bg-white/92 backdrop-blur border-b border-line print:hidden">
         <div class="h-full flex items-center gap-2.5 px-3 lg:px-6">
             <button type="button" class="icon-btn w-10 h-10 lg:hidden" @click="drawer = true" aria-label="{{ __('Menu') }}">{!! icon('more', 'w-5 h-5 rotate-90') !!}</button>

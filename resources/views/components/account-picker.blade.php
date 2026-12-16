@@ -4,9 +4,9 @@
      x-modelable="value" {{ $attributes->whereStartsWith('wire:model') }} x-init="value = {{ $selected?->id ?? 'null' }}"
      class="relative" @click.outside="open = false">
     @if ($label)<label class="field-label">{{ $label }}</label>@endif
-    <div x-show="value" class="flex items-center gap-2 h-12 px-3.5 rounded-[14px] border border-line bg-white">
+    <div x-show="value" class="flex items-center gap-2 h-[40px] max-lg:h-[46px] px-3.5 rounded-[9px] max-lg:rounded-[13px] border border-[#D5DEE3] bg-[#F8FAFB]">
         {!! icon('users', 'w-[18px] h-[18px] text-muted') !!}
-        <span class="flex-1 font-bold truncate" x-text="label"></span>
+        <span class="flex-1 font-bold text-[13.5px] truncate" x-text="label"></span>
         <button type="button" @click="clear()" class="w-8 h-8 -me-1.5 rounded-lg text-muted hover:bg-chip flex items-center justify-center" aria-label="{{ __('Change') }}">{!! icon('x', 'w-4 h-4') !!}</button>
     </div>
     <div x-show="!value" class="relative">

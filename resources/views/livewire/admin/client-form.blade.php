@@ -33,5 +33,5 @@
         </div>
         <p class="text-[12.5px] text-muted">{{ __('For an existing client of the old system, create the client and then import their SQL file: the import replaces the data and brings their own users and passwords.') }}</p>
     </div>
-    <button class="btn-brand h-12" wire:loading.attr="disabled">{!! icon('check') !!} {{ __('Create client') }}</button>
+    <button class="btn-brand" wire:loading.attr="disabled">{!! icon('check') !!} {{ __('Create client') }}</button>
 </form>
