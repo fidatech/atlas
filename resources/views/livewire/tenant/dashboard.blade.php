@@ -8,6 +8,40 @@
     $compact = fn (float $v) => abs($v) >= 1e6 ? round($v / 1e6, 1).'M' : (abs($v) >= 1e3 ? round($v / 1e3, 1).'K' : (string) round($v));
 @endphp
 <div class="space-y-4 lg:space-y-5">
+    {{-- Final balance of every currency: green when the balance is credit, red when it is debit --}}
+    @if ($positions->isNotEmpty())
+        <section aria-label="{{ __('Final balance by currency') }}">
+            <div class="flex items-center gap-2.5 mb-2.5">
+                <span class="w-1 h-4 rounded-full bg-accent" aria-hidden="true"></span>
+                <h2 class="font-extrabold text-[15px]">{{ __('Final balance by currency') }}</h2>
+                <span class="text-[12px] text-muted max-sm:hidden">{{ __('Customers, sarafs and banks') }}</span>
+                <span class="flex-1 h-px bg-line" aria-hidden="true"></span>
+                <span class="flex items-center gap-3 text-[11.5px] font-semibold text-muted">
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-credit"></span>{{ __('Credit') }}</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-debit"></span>{{ __('Debit') }}</span>
+                </span>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-2.5 lg:gap-3">
+                @foreach ($positions as $p)
+                    @php $sign = bccomp($p['net'], '0', 4); $isCr = $sign > 0; $tone = $sign === 0 ? 'muted' : ($isCr ? 'credit' : 'debit'); @endphp
+                    <a href="{{ $canReports ? route($isCr ? 'reports.creditors' : 'reports.debtors', ['c' => $p['currency']->id]) : route('journal') }}" wire:navigate
+                       class="relative overflow-hidden rounded-[12px] border p-3 lg:p-3.5 transition hover:-translate-y-0.5 {{ $tone === 'credit' ? 'bg-[#F0F9F3] border-credit/25 hover:border-credit/60' : ($tone === 'debit' ? 'bg-[#FDF3EE] border-debit/25 hover:border-debit/60' : 'bg-white border-line') }}">
+                        <span class="absolute inset-y-0 start-0 w-1 {{ $tone === 'credit' ? 'bg-credit' : ($tone === 'debit' ? 'bg-debit' : 'bg-line') }}" aria-hidden="true"></span>
+                        <span class="flex items-center justify-between gap-2">
+                            <span class="font-extrabold text-[13px] num">{{ $p['currency']->code }} <span class="font-semibold text-muted text-[11.5px]">{{ $p['currency']->name() }}</span></span>
+                            <span class="text-[10.5px] font-bold px-1.5 py-0.5 rounded-full text-white {{ $tone === 'credit' ? 'bg-credit' : ($tone === 'debit' ? 'bg-debit' : 'bg-muted') }}">{{ $sign === 0 ? '—' : ($isCr ? __('Credit') : __('Debit')) }}</span>
+                        </span>
+                        <span class="block num font-extrabold text-[19px] lg:text-[21px] leading-tight mt-1.5 {{ $tone === 'credit' ? 'text-credit' : ($tone === 'debit' ? 'text-debit' : 'text-muted') }}" dir="ltr">{{ money(ltrim($p['net'], '-'), 0) }}</span>
+                        <span class="flex justify-between gap-2 mt-1.5 text-[11px] text-muted num">
+                            <span><span class="text-credit font-bold">↑</span> {{ money($p['credit'], 0) }}</span>
+                            <span><span class="text-debit font-bold">↓</span> {{ money($p['debit'], 0) }}</span>
+                        </span>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     {{-- Filters --}}
     <section class="card p-2.5 flex flex-wrap items-center gap-2.5 print:hidden" aria-label="{{ __('Filters') }}">
         <div class="seg overflow-x-auto max-w-full min-w-0 max-sm:w-full">

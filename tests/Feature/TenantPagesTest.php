@@ -121,6 +121,13 @@ class TenantPagesTest extends TestCase
                 ->assertViewHas('totalCr', 100.0)
                 ->assertViewHas('totalDr', 50.0)      // 40 three days ago and 10 sold today
                 ->assertViewHas('owe', fn ($o) => $o['credit']['n'] >= 1)
+                ->assertViewHas('positions', function ($p) {
+                    $usd = $p->first(fn ($r) => $r['currency']->code === 'USD');
+
+                    // 100 credit, less 10 sold and 40 withdrawn: a credit balance of 50
+                    return $usd['net'] === '50.0000' && $p->contains(fn ($r) => $r['currency']->code === 'AFN' && $r['net'] === '700.0000');
+                })
+                ->assertSee(__('Final balance by currency'))
                 ->assertSee(__('Credit and debit, day by day'))
                 ->set('period', 'today')
                 ->assertViewHas('days', fn ($d) => count($d) === 1)
