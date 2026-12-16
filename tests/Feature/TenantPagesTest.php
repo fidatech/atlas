@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Tenant\Accounts\Form;
 use App\Livewire\Tenant\Dashboard;
+use App\Livewire\Tenant\Entries\Create;
 use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Rates;
 use App\Livewire\Tenant\Settings\Company;
@@ -17,6 +18,7 @@ use App\Models\User;
 use App\Services\Ledger\Posting;
 use App\Support\Cal;
 use App\Support\Countries;
+use App\Support\Lookups;
 use App\Support\WhatsApp;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -170,6 +172,40 @@ class TenantPagesTest extends TestCase
         });
     }
 
+    public function test_transactions_page_lists_today_and_saves_from_dialogs(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $usd = Currency::where('code', 'USD')->first();
+            $afn = Currency::where('code', 'AFN')->first();
+            $a = Account::where('number', 2)->first();
+            $b = Account::create(['number' => 3, 'type' => 'customer', 'name' => 'Nasir']);
+            app(Posting::class)->entry($a, $usd, '40', 'debit', true, 'an older day', now()->subDay()->setTime(10, 0));
+
+            $page = Livewire::test(Create::class)
+                ->assertViewHas('today', fn ($t) => $t->count() === 2 && $t->every(fn ($x) => $x->posted_at->isToday()))
+                ->assertSee('first')->assertDontSee('an older day')
+                ->call('open', 'debit')->assertSet('modal', 'entry')->assertSet('side', 'debit')
+                ->set('accountId', $a->id)->set('currencyId', $usd->id)->set('amount', '25')
+                ->call('save')->assertHasNoErrors()->assertSet('modal', '')
+                ->assertViewHas('today', fn ($t) => $t->count() === 3);
+
+            // multiple entries: a bad row saves nothing, then all rows are saved together and empty rows are skipped
+            $before = Transaction::count();
+            $page->call('open', 'multi')->assertSet('modal', 'multi')
+                ->set('rows.0.account', $a->id)->set('rows.0.side', 'credit')->set('rows.0.amount', '1,500')->set('rows.0.currency', $afn->id)->set('rows.0.description', 'row one')
+                ->set('rows.1.account', $b->id)->set('rows.1.side', 'debit')->set('rows.1.amount', '0')->set('rows.1.currency', $usd->id)
+                ->call('saveMulti')->assertHasErrors('rows.1.amount');
+            $this->assertSame($before, Transaction::count());
+
+            $page->set('rows.1.amount', '70')->call('addRow')->assertCount('rows', 3)
+                ->call('saveMulti')->assertHasNoErrors()->assertSet('modal', '');
+            $this->assertSame($before + 2, Transaction::count());
+            $this->assertSame('-70.0000', bcsub((string) Lookups::balances($b->fresh())[$usd->id], '0', 4));
+            $this->assertSame('row one', Transaction::query()->where('description', 'row one')->value('description'));
+        });
+    }
+
     public function test_pdf_and_excel_files_slip_and_whatsapp(): void
     {
         $this->as('owner@test.af');
@@ -225,17 +261,17 @@ class TenantPagesTest extends TestCase
         $this->as('owner@test.af');
         $shamsi = Cal::format($today, false, 'shamsi');
         $this->get($this->base.'/journal')->assertOk()->assertSee($shamsi)->assertSee('calDate(', false)->assertDontSee('type="date"', false);
-        $this->get($this->base.'/entry')->assertOk()->assertSee('calDate(', false);
+        $this->get($this->base.'/entry?side=credit')->assertOk()->assertSee('calDate(', false);
         Cal::forget();
     }
 
     public function test_the_menu_has_one_line_per_group_and_tabs_on_the_page(): void
     {
         $this->as('owner@test.af');
-        // the journal is its own page; credit, debit and transfer are the tabs of Transactions
+        // the journal is its own page; Transactions is one menu line, its forms open from buttons on the page
         $this->get($this->base.'/journal')->assertOk()->assertDontSee('class="subnav', false)->assertDontSee('menu-sublink', false);
-        $this->get($this->base.'/entry?side=debit&account=5')->assertOk()->assertSee('class="subnav', false)->assertSee(__('Transfer'))
-            ->assertSee('mode=transfer&amp;account=5', false)->assertSee(__('Transactions'));
+        $this->get($this->base.'/entry')->assertOk()->assertDontSee('class="subnav', false)->assertSee(__('Multiple entries'))->assertSee(__("Today's transactions"))->assertDontSee('id="entry-title"', false);
+        $this->get($this->base.'/entry?side=debit&account=5')->assertOk()->assertSee('id="entry-title"', false);
         $this->get($this->base.'/settings/users')->assertOk()->assertSee('class="subnav', false)->assertSee(__('Roles & permissions'));
         $this->get($this->base.'/')->assertOk()->assertDontSee('class="subnav', false);
     }
