@@ -94,15 +94,24 @@ class Dashboard extends Component
             ->filter()->sortByDesc(fn ($r) => (float) $r['usd'])->values();
         $cashUsd = $cash->reduce(fn ($c, $r) => bcadd($c, $r['usd'], 4), '0');
 
-        // owed and owing, in dollars
+        // owed and owing in dollars, and the final balance of every currency (all customers, sarafs and banks together)
         $owe = ['debit' => ['usd' => '0', 'n' => 0], 'credit' => ['usd' => '0', 'n' => 0]];
-        if ($canReports) {
-            foreach (['debit', 'credit'] as $side) {
-                foreach (Balances::totals($side) as $cid => $t) {
+        $positions = collect();
+        if ($canReports || $user->can('accounts.view')) {
+            $sides = ['debit' => Balances::totals('debit'), 'credit' => Balances::totals('credit')];
+            foreach ($sides as $side => $totals) {
+                foreach ($totals as $cid => $t) {
                     $owe[$side]['n'] += $t->n;
                     $owe[$side]['usd'] = isset($all[$cid]) ? bcadd($owe[$side]['usd'], $all[$cid]->toUsd((string) $t->total), 4) : $owe[$side]['usd'];
                 }
             }
+            $positions = $all->map(function ($c) use ($sides) {
+                $cr = (string) ($sides['credit'][$c->id]->total ?? '0');
+                $dr = (string) ($sides['debit'][$c->id]->total ?? '0');
+
+                return ['currency' => $c, 'credit' => $cr, 'debit' => $dr, 'net' => bcsub($cr, $dr, 4)];
+            })->filter(fn ($r) => bccomp($r['credit'], '0', 4) !== 0 || bccomp($r['debit'], '0', 4) !== 0)
+                ->sortByDesc(fn ($r) => abs((float) $r['currency']->toUsd($r['net'])))->values();
         }
 
         // every day of the period
@@ -142,7 +151,7 @@ class Dashboard extends Component
 
         return view('livewire.tenant.dashboard', [
             'start' => $from, 'end' => $to, 'cur' => $cur, 'currencies' => $active,
-            'cash' => $cash, 'cashUsd' => $cashUsd, 'owe' => $owe, 'days' => $days,
+            'positions' => $positions, 'cash' => $cash, 'cashUsd' => $cashUsd, 'owe' => $owe, 'days' => $days,
             'totalCr' => array_sum(array_column($days, 'cr')), 'totalDr' => array_sum(array_column($days, 'dr')),
             'byType' => $byType, 'txCount' => $txCount, 'profit' => $profit,
             'canReports' => $canReports, 'canProfit' => $canProfit,
