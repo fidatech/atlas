@@ -7,6 +7,7 @@ use App\Http\Middleware\SetLocale;
 use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Reports\Balances;
 use App\Livewire\Tenant\Reports\Cash;
+use App\Livewire\Tenant\Reports\ClosingBalances;
 use App\Livewire\Tenant\Reports\Movement;
 use App\Livewire\Tenant\Reports\Profit;
 use App\Livewire\Tenant\Reports\UsdBalances;
@@ -231,6 +232,25 @@ class ExportController extends Controller
 
         return $this->table($format, __('Final balances in dollars'), $meta, $cols, $rows,
             array_merge(['', '', __('Total')], array_fill(0, $n, ''), [$d['net'], $word($d['net'])]), range(3, 3 + $n), true, $tones);
+    }
+
+    /** The closing balances saved from the dashboard. */
+    public function closingBalances(Request $request, string $format): Response
+    {
+        $format = $this->format($format);
+        $list = ClosingBalances::filtered(['from' => $request->query('from'), 'to' => $request->query('to'), 'currency' => $request->query('c')])->limit(5000)->get();
+        $rows = [];
+        foreach ($list as $r) {
+            $sign = bccomp((string) $r->balance, '0', 4);
+            $rows[] = [$r->closed_at->cal(true), $r->currency?->code, (string) $r->credit, (string) $r->debit, (string) $r->balance, $sign === 0 ? '' : ($sign > 0 ? __('Credit') : __('Debit')), (string) $r->cash, $r->user?->name];
+        }
+        $from = $request->query('from');
+        $to = $request->query('to');
+        $meta = [__('Period').': '.(! $from && ! $to ? __('All dates') : (($from ? cal_date($from) : '…').' → '.cal_date($to ?: now()))), __('Closing balances').': '.count($rows)];
+
+        return $this->table($format, __('Closing balances'), $meta, [
+            [__('Date'), 'l', 17], [__('Currency'), 'l', 9], [__('Credit'), 'r', 15], [__('Debit'), 'r', 15], [__('Closing balance'), 'r', 15], ['', 'l', 7], [__('Cash in the till'), 'r', 13], [__('User'), 'l', 9],
+        ], $rows, null, [2, 3, 4, 6], false, [2 => 'credit', 3 => 'debit', 4 => 'signed', 5 => 'word']);
     }
 
     /** Account movements: what each account was credited and debited between two dates, per currency. */

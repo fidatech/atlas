@@ -4,6 +4,8 @@ namespace App\Livewire\Tenant;
 
 use App\Livewire\Tenant\Reports\Balances;
 use App\Livewire\Tenant\Reports\Profit;
+use App\Models\ClosingBalance;
+use App\Models\Currency;
 use App\Models\Exchange;
 use App\Models\Hawala;
 use App\Models\Transaction;
@@ -51,6 +53,20 @@ class Dashboard extends Component
     public function updatedTo(): void
     {
         $this->period = 'custom';
+    }
+
+    /** Keep the final balance of one currency as it is at this moment (double-click on its card). */
+    public function close(int $currencyId): void
+    {
+        abort_unless(auth()->user()->can('reports.view'), 403);
+        $currency = Currency::query()->findOrFail($currencyId);
+        $credit = (string) (Balances::totals('credit')[$currencyId]->total ?? '0');
+        $debit = (string) (Balances::totals('debit')[$currencyId]->total ?? '0');
+        ClosingBalance::query()->create([
+            'currency_id' => $currency->id, 'credit' => $credit, 'debit' => $debit, 'balance' => bcsub($credit, $debit, 4),
+            'cash' => (string) (Lookups::cash()[$currencyId] ?? '0'), 'rate_to_usd' => $currency->rate_to_usd, 'closed_at' => now(), 'user_id' => auth()->id(),
+        ]);
+        $this->dispatch('toast', message: __('Closing balance of :code saved. See it in Reports → Closing balances.', ['code' => $currency->code]));
     }
 
     /** @return array{0:Carbon,1:Carbon} */
@@ -151,7 +167,7 @@ class Dashboard extends Component
 
         return view('livewire.tenant.dashboard', [
             'start' => $from, 'end' => $to, 'cur' => $cur, 'currencies' => $active,
-            'positions' => $positions, 'cash' => $cash, 'cashUsd' => $cashUsd, 'owe' => $owe, 'days' => $days,
+            'positions' => $positions, 'lastClosed' => $canReports ? ClosingBalance::query()->selectRaw('currency_id, MAX(closed_at) at')->groupBy('currency_id')->pluck('at', 'currency_id') : collect(), 'cash' => $cash, 'cashUsd' => $cashUsd, 'owe' => $owe, 'days' => $days,
             'totalCr' => array_sum(array_column($days, 'cr')), 'totalDr' => array_sum(array_column($days, 'dr')),
             'byType' => $byType, 'txCount' => $txCount, 'profit' => $profit,
             'canReports' => $canReports, 'canProfit' => $canProfit,
