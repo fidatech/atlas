@@ -5,4 +5,13 @@ return [
     'client_domain' => env('ATLAS_CLIENT_DOMAIN', 'atlas.af'),
     // Shown to clients whose subscription has ended.
     'support_whatsapp' => env('ATLAS_SUPPORT_WHATSAPP', '12312934215'),
+
+    // cPanel hosting: databases and client subdomains are asked from cPanel (UAPI). Empty user = not cPanel.
+    'cpanel' => [
+        'user' => env('CPANEL_USER'),
+        'token' => env('CPANEL_TOKEN'),
+        'url' => env('CPANEL_URL', 'https://127.0.0.1:2083'),
+        'docroot' => env('CPANEL_DOCROOT', 'atlas/public'),   // folder of each client subdomain, from the home folder
+        'wildcard' => (bool) env('CPANEL_WILDCARD', false),    // true when *.domain already points at Atlas
+    ],
 ];

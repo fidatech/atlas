@@ -3,11 +3,8 @@
 namespace App\Livewire\Admin;
 
 use App\Models\Plan;
-use App\Models\Setting;
-use App\Models\Subscription;
-use App\Models\Tenant;
 use App\Models\User;
-use App\Services\Tenancy\TenantSetup;
+use App\Services\Tenancy\ClientCreator;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -58,18 +55,10 @@ class ClientForm extends Component
         ]);
 
         try {
-            $tenant = Tenant::query()->create(['id' => $this->id, 'name' => $this->name, 'status' => 'active', 'locale' => $this->locale]);
-            $tenant->domains()->create(['domain' => strtolower($this->domain)]);
-            $tenant->run(function () {
-                app(TenantSetup::class)->run(true);
-                Setting::put('company_name', $this->name);
-                Setting::put('locale', $this->locale);
-                $owner = User::query()->create(['name' => $this->ownerName, 'email' => $this->ownerEmail, 'password' => $this->ownerPassword, 'is_active' => true]);
-                $owner->assignRole('Owner');
-            });
-            Subscription::query()->create([
-                'tenant_id' => $tenant->id, 'plan_id' => $this->planId, 'status' => 'trial',
-                'starts_at' => now(), 'trial_ends_at' => now()->addDays($this->trialDays)->endOfDay(),
+            $tenant = app(ClientCreator::class)->create([
+                'id' => $this->id, 'name' => $this->name, 'domain' => $this->domain, 'locale' => $this->locale,
+                'plan_id' => $this->planId ?: null, 'trial_days' => $this->trialDays,
+                'owner_name' => $this->ownerName, 'owner_email' => $this->ownerEmail, 'owner_password' => $this->ownerPassword,
             ]);
         } catch (Throwable $e) {
             report($e);
