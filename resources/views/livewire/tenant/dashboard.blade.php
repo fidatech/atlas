@@ -3,7 +3,7 @@
     $every = max(1, (int) ceil($n / 10));                       // about ten date labels under a chart
     $short = fn ($d) => substr($d->cal(), 5);                   // "09-25"
     $maxFlow = max(1, ...array_map(fn ($d) => max($d['cr'], $d['dr']), $days));
-    $palette = ['#0E4A5C', '#E8A33D', '#15803D', '#C2410C', '#5B8FA3', '#8A979C', '#7A4D0E'];
+    $palette = ['#0E4A5C', '#E8A33D', '#15803D', '#DC2626', '#5B8FA3', '#8A979C', '#7A4D0E'];
     $periods = ['today' => __('Today'), '7' => __('7 days'), '30' => __('30 days'), 'month' => __('This month'), 'last' => __('Last month')];
     $compact = fn (float $v) => abs($v) >= 1e6 ? round($v / 1e6, 1).'M' : (abs($v) >= 1e3 ? round($v / 1e3, 1).'K' : (string) round($v));
 @endphp
@@ -25,7 +25,7 @@
                 @foreach ($positions as $p)
                     @php $sign = bccomp($p['net'], '0', 4); $isCr = $sign > 0; $tone = $sign === 0 ? 'muted' : ($isCr ? 'credit' : 'debit'); @endphp
                     <a href="{{ $canReports ? route($isCr ? 'reports.creditors' : 'reports.debtors', ['c' => $p['currency']->id]) : route('journal') }}" wire:navigate
-                       class="relative overflow-hidden rounded-[12px] border p-3 lg:p-3.5 transition hover:-translate-y-0.5 {{ $tone === 'credit' ? 'bg-[#F0F9F3] border-credit/25 hover:border-credit/60' : ($tone === 'debit' ? 'bg-[#FDF3EE] border-debit/25 hover:border-debit/60' : 'bg-white border-line') }}">
+                       class="relative overflow-hidden rounded-[12px] border p-3 lg:p-3.5 transition hover:-translate-y-0.5 {{ $tone === 'credit' ? 'bg-[#F0F9F3] border-credit/25 hover:border-credit/60' : ($tone === 'debit' ? 'bg-[#FEF2F2] border-debit/25 hover:border-debit/60' : 'bg-white border-line') }}">
                         <span class="absolute inset-y-0 start-0 w-1 {{ $tone === 'credit' ? 'bg-credit' : ($tone === 'debit' ? 'bg-debit' : 'bg-line') }}" aria-hidden="true"></span>
                         <span class="flex items-center justify-between gap-2">
                             <span class="font-extrabold text-[13px] num">{{ $p['currency']->code }} <span class="font-semibold text-muted text-[11.5px]">{{ $p['currency']->name() }}</span></span>

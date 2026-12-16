@@ -9,6 +9,8 @@ use App\Livewire\Tenant\Expenses;
 use App\Livewire\Tenant\Hawalas\Index;
 use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Rates;
+use App\Livewire\Tenant\Reports\Movement;
+use App\Livewire\Tenant\Reports\UsdBalances;
 use App\Livewire\Tenant\Settings\Company;
 use App\Models\Account;
 use App\Models\Currency;
@@ -270,16 +272,63 @@ class TenantPagesTest extends TestCase
         });
     }
 
+    public function test_account_movements_and_final_balances_in_dollars(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $usd = Currency::where('code', 'USD')->first();
+            $afn = Currency::where('code', 'AFN')->first();
+            $afn->update(['rate_to_usd' => '70']);
+            $kamal = Account::where('number', 2)->first();           // set-up: +100 USD, then sold 10 USD for 700 AFN
+            $nasir = Account::create(['number' => 3, 'type' => 'customer', 'name' => 'Nasir']);
+            $p = app(Posting::class);
+            $p->entry($nasir, $afn, '14000', 'debit', true, 'loan');   // owes 14,000 AFN = 200 USD
+            $p->entry($nasir, $usd, '50', 'credit', true);             // and has 50 USD with us
+            $p->entry($nasir, $usd, '30', 'credit', true, 'older', now()->subDays(10));
+
+            // movements of today, one block per account in the order of the numbers, one row per currency
+            $d = Movement::compute(['from' => now()->toDateString(), 'to' => now()->toDateString()]);
+            $this->assertSame([2, 3], $d['accounts']->pluck('number')->map(fn ($n) => (int) $n)->all());
+            $n = $d['accounts'][1]['rows']->keyBy(fn ($r) => $r['currency']->code);
+            $this->assertSame(['50.0000', '0.0000', '50.0000'], [$n['USD']['credit'], $n['USD']['debit'], $n['USD']['net']], 'the entry of ten days ago is outside the period');
+            $this->assertSame(['0.0000', '14000.0000', '-14000.0000'], [$n['AFN']['credit'], $n['AFN']['debit'], $n['AFN']['net']]);
+            $k = $d['accounts'][0]['rows']->keyBy(fn ($r) => $r['currency']->code);
+            $this->assertSame(['100.0000', '10.0000'], [$k['USD']['credit'], $k['USD']['debit']]);
+            $this->assertSame('150.0000', $d['totals']->first(fn ($t) => $t['currency']->code === 'USD')['credit']);
+
+            Livewire::test(Movement::class)->assertSee('Nasir')->assertSee('Kamal')
+                ->set('type', 'saraf')->assertDontSee('Nasir')
+                ->set('type', '')->set('currency', (string) $afn->id)->assertSee('14,000')
+                ->set('from', now()->subDays(10)->toDateString())->set('to', now()->subDays(10)->toDateString())->set('currency', '')->assertSee('Nasir')->assertDontSee('Kamal');
+
+            // final balances: Nasir +80 USD and −14,000 AFN (200 USD) is 120 USD in debit; Kamal +90 USD and +700 AFN (10 USD) is 100 USD in credit
+            $b = UsdBalances::compute([]);
+            $byName = $b['accounts']->keyBy('name');
+            $this->assertSame(['80.0000', '200.0000', '-120.0000'], [$byName['Nasir']['credit'], $byName['Nasir']['debit'], $byName['Nasir']['net']]);
+            $this->assertSame('100.0000', $byName['Kamal']['net']);
+            $this->assertSame(['100.0000', '120.0000', '-20.0000', 1, 1], [$b['credit'], $b['debit'], $b['net'], $b['creditors'], $b['debtors']]);
+            $this->assertSame(['Nasir'], UsdBalances::compute(['side' => 'debit'])['accounts']->pluck('name')->all());
+
+            Livewire::test(UsdBalances::class)->assertSee('Nasir')->assertSee('120')
+                ->set('side', 'credit')->assertDontSee('Nasir')->assertSee('Kamal');
+        });
+        $this->as('owner@test.af');
+        $this->get($this->base.'/reports/movement')->assertOk()->assertSee('/export/movement.pdf', false);
+        $this->get($this->base.'/reports/balances-usd')->assertOk()->assertSee('/export/balances-usd.xlsx', false);
+        $this->as('cashier@test.af');
+        $this->get($this->base.'/export/movement.pdf')->assertForbidden();
+    }
+
     public function test_pdf_and_excel_files_slip_and_whatsapp(): void
     {
         $this->as('owner@test.af');
         [$accountId, $usd, $txId] = $this->client->run(fn () => [Account::where('number', 2)->value('id'), Currency::where('code', 'USD')->value('id'),
             Transaction::where('type', 'deposit')->value('id')]);
-        foreach (["/export/statement/{$accountId}.pdf?c={$usd}", '/export/journal.pdf', "/export/creditors.pdf?c={$usd}", "/export/debtors.pdf?c={$usd}", '/export/cash.pdf', '/export/profit.pdf', "/transactions/{$txId}/slip?pdf=1", "/transactions/{$txId}/slip?pdf=1&w=80"] as $path) {
+        foreach (["/export/statement/{$accountId}.pdf?c={$usd}", '/export/journal.pdf', "/export/creditors.pdf?c={$usd}", "/export/debtors.pdf?c={$usd}", '/export/cash.pdf', '/export/profit.pdf', '/export/movement.pdf', '/export/balances-usd.pdf', "/transactions/{$txId}/slip?pdf=1", "/transactions/{$txId}/slip?pdf=1&w=80"] as $path) {
             $r = $this->get($this->base.$path)->assertOk()->assertHeader('Content-Type', 'application/pdf');
             $this->assertStringStartsWith('%PDF', $r->getContent());
         }
-        foreach (["/export/statement/{$accountId}.xlsx?c={$usd}", '/export/journal.xlsx', "/export/creditors.xlsx?c={$usd}", '/export/cash.xlsx', '/export/profit.xlsx'] as $path) {
+        foreach (["/export/statement/{$accountId}.xlsx?c={$usd}", '/export/journal.xlsx', "/export/creditors.xlsx?c={$usd}", '/export/cash.xlsx', '/export/profit.xlsx', '/export/movement.xlsx', '/export/balances-usd.xlsx'] as $path) {
             $this->assertStringStartsWith('PK', $this->get($this->base.$path)->assertOk()->streamedContent());
         }
         $this->get($this->base.'/export/journal.docx')->assertNotFound();

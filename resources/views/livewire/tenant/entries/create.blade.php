@@ -4,7 +4,7 @@
     $tones = [
         'credit' => ['head' => 'from-[#126A33] to-[#1E9A4E]', 'soft' => 'bg-[#F0F9F3] border-credit/30', 'text' => 'text-credit', 'btn' => 'btn-credit', 'ring' => 'focus:border-credit!', 'icon' => 'arrow-up',
             'title' => __('Credit'), 'sub' => __('Credit: the customer gives money, we owe them more.')],
-        'debit' => ['head' => 'from-[#A9380A] to-[#DB5A1E]', 'soft' => 'bg-[#FDF3EE] border-debit/30', 'text' => 'text-debit', 'btn' => 'btn-debit', 'ring' => 'focus:border-debit!', 'icon' => 'arrow-down',
+        'debit' => ['head' => 'from-[#B91C1C] to-[#EF4444]', 'soft' => 'bg-[#FEF2F2] border-debit/30', 'text' => 'text-debit', 'btn' => 'btn-debit', 'ring' => 'focus:border-debit!', 'icon' => 'arrow-down',
             'title' => __('Debit'), 'sub' => __('Debit: the customer takes money, they owe us more.')],
         'brand' => ['head' => 'from-[#0B3D4C] to-[#16657C]', 'soft' => 'bg-brand-soft border-brand/25', 'text' => 'text-brand', 'btn' => 'btn-brand', 'ring' => 'focus:border-brand!', 'icon' => 'right-left',
             'title' => __('Transfer'), 'sub' => __('Move a balance from one account to another.')],
@@ -17,7 +17,7 @@
     @can('transactions.create')
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-3 print:hidden">
             @foreach ([['credit', 'arrow-up', __('Credit'), __('Customer gives money'), 'bg-credit hover:bg-[#126A33] shadow-[0_8px_18px_-8px_rgba(21,128,61,.7)]'],
-                       ['debit', 'arrow-down', __('Debit'), __('Customer takes money'), 'bg-debit hover:bg-[#A9380A] shadow-[0_8px_18px_-8px_rgba(194,65,12,.7)]'],
+                       ['debit', 'arrow-down', __('Debit'), __('Customer takes money'), 'bg-debit hover:bg-[#B91C1C] shadow-[0_8px_18px_-8px_rgba(220,38,38,.7)]'],
                        ['transfer', 'right-left', __('Transfer'), __('Account to account'), 'bg-brand hover:bg-[#0B3D4C] shadow-[0_8px_18px_-8px_rgba(14,74,92,.7)]'],
                        ['multi', 'plus', __('Multiple entries'), __('Many rows at once'), 'bg-[#B97A14] hover:bg-[#A06910] shadow-[0_8px_18px_-8px_rgba(185,122,20,.7)]']] as [$what, $ic, $label, $hint, $cls])
                 <button type="button" wire:click="open('{{ $what }}')" class="tx-open {{ $cls }}" aria-haspopup="dialog">

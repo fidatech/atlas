@@ -60,12 +60,16 @@ Route::middleware(['web', InitializeTenancyByDomain::class, PreventAccessFromCen
         Route::get('/reports/debtors', Tenant\Reports\Balances::class)->middleware('permission:reports.view')->defaults('side', 'debit')->name('reports.debtors');
         Route::get('/reports/creditors', Tenant\Reports\Balances::class)->middleware('permission:reports.view')->defaults('side', 'credit')->name('reports.creditors');
         Route::redirect('/reports/balances', '/reports/debtors')->name('reports.balances');
+        Route::get('/reports/balances-usd', Tenant\Reports\UsdBalances::class)->middleware('permission:reports.view')->name('reports.usd-balances');
+        Route::get('/reports/movement', Tenant\Reports\Movement::class)->middleware('permission:reports.view')->name('reports.movement');
 
         // PDF and Excel files, slips and WhatsApp messages
         Route::controller(ExportController::class)->group(function () {
             Route::get('/export/statement/{account}.{format}', 'statement')->middleware('permission:accounts.view')->name('export.statement');
             Route::get('/export/journal.{format}', 'journal')->middleware('permission:accounts.view')->name('export.journal');
             Route::get('/export/{side}.{format}', 'balances')->whereIn('side', ['debtors', 'creditors'])->middleware('permission:reports.view')->name('export.balances');
+            Route::get('/export/balances-usd.{format}', 'usdBalances')->middleware('permission:reports.view')->name('export.usd-balances');
+            Route::get('/export/movement.{format}', 'movement')->middleware('permission:reports.view')->name('export.movement');
             Route::get('/export/cash.{format}', 'cash')->middleware('permission:reports.view')->name('export.cash');
             Route::get('/export/profit.{format}', 'profit')->middleware('permission:reports.profit')->name('export.profit');
             Route::get('/transactions/{transaction}/slip', 'slip')->middleware('permission:accounts.view')->name('tx.slip');
