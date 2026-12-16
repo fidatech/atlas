@@ -39,9 +39,18 @@ class Backups
     public function dumpTo(Tenant $tenant, string $path): string
     {
         is_dir(dirname($path)) || mkdir(dirname($path), 0750, true);
-        $cmd = 'set -o pipefail; "$DUMP" --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" --single-transaction --quick --routines --no-tablespaces "$DB_NAME" | gzip -6 > "$OUT"';
-        $p = Process::fromShellCommandline('bash -c '.escapeshellarg($cmd), null, $this->env() + ['DUMP' => $this->bin('mysqldump'), 'DB_NAME' => $tenant->database()->getName(), 'OUT' => $path], null, 1800);
-        $p->run();
+        $run = function (string $extra) use ($tenant, $path) {
+            $cmd = 'set -o pipefail; "$DUMP" --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" --single-transaction --quick --routines --no-tablespaces '.$extra.' "$DB_NAME" | gzip -6 > "$OUT"';
+            $p = Process::fromShellCommandline('bash -c '.escapeshellarg($cmd), null, $this->env() + ['DUMP' => $this->bin('mysqldump'), 'DB_NAME' => $tenant->database()->getName(), 'OUT' => $path], null, 1800);
+            $p->run();
+
+            return $p;
+        };
+        $p = $run('');
+        // Oracle's mysqldump (8+) asks a MariaDB server for a statistics table it does not have; that client has a switch for it
+        if (! $p->isSuccessful() && str_contains($p->getErrorOutput(), 'COLUMN_STATISTICS')) {
+            $p = $run('--column-statistics=0');
+        }
         if (! $p->isSuccessful() || ! is_file($path) || filesize($path) < 100) {
             @unlink($path);
             throw new RuntimeException(trim($p->getErrorOutput()) ?: 'mysqldump failed');
