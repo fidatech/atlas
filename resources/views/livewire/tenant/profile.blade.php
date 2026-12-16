@@ -30,9 +30,9 @@ $labels = [
         </section>
         <form wire:submit="savePassword" class="card p-4 space-y-3">
             <div class="font-extrabold">{{ __('Change password') }}</div>
-            <div><label class="field-label">{{ __('Current password') }}</label><input wire:model="current" type="password" class="input" dir="ltr" autocomplete="current-password">@error('current')<p class="error">{{ $message }}</p>@enderror</div>
-            <div><label class="field-label">{{ __('New password') }}</label><input wire:model="password" type="password" class="input" dir="ltr" autocomplete="new-password">@error('password')<p class="error">{{ $message }}</p>@enderror</div>
-            <div><label class="field-label">{{ __('Repeat new password') }}</label><input wire:model="password_confirmation" type="password" class="input" dir="ltr" autocomplete="new-password"></div>
+            <div><label class="field-label">{{ __('Current password') }}</label><input x-latin wire:model="current" type="password" class="input" dir="ltr" autocomplete="current-password">@error('current')<p class="error">{{ $message }}</p>@enderror</div>
+            <div><label class="field-label">{{ __('New password') }}</label><input x-latin wire:model="password" type="password" class="input" dir="ltr" autocomplete="new-password">@error('password')<p class="error">{{ $message }}</p>@enderror</div>
+            <div><label class="field-label">{{ __('Repeat new password') }}</label><input x-latin wire:model="password_confirmation" type="password" class="input" dir="ltr" autocomplete="new-password"></div>
             <button class="btn-brand">{{ __('Change password') }}</button>
         </form>
     </div>

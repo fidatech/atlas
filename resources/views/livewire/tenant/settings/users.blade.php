@@ -8,9 +8,9 @@
             <div class="font-extrabold">{{ $editing ? __('Edit user') : __('New user') }}</div>
             <div class="grid sm:grid-cols-2 gap-3">
                 <div><label class="field-label">{{ __('Name') }}</label><input wire:model="name" class="input">@error('name')<p class="error">{{ $message }}</p>@enderror</div>
-                <div><label class="field-label">{{ __('Email') }}</label><input wire:model="email" type="email" class="input" dir="ltr">@error('email')<p class="error">{{ $message }}</p>@enderror</div>
+                <div><label class="field-label">{{ __('Email') }}</label><input x-latin wire:model="email" type="email" class="input" dir="ltr">@error('email')<p class="error">{{ $message }}</p>@enderror</div>
                 <div><label class="field-label">{{ __('Phone') }}</label><input wire:model="phone" type="tel" class="input" dir="ltr"></div>
-                <div><label class="field-label">{{ $editing ? __('New password (leave empty to keep)') : __('Password') }}</label><input wire:model="password" type="text" class="input" dir="ltr" autocomplete="new-password">@error('password')<p class="error">{{ $message }}</p>@enderror</div>
+                <div><label class="field-label">{{ $editing ? __('New password (leave empty to keep)') : __('Password') }}</label><input x-latin wire:model="password" type="text" class="input" dir="ltr" autocomplete="new-password">@error('password')<p class="error">{{ $message }}</p>@enderror</div>
             </div>
             <div>
                 <span class="field-label">{{ __('Role') }}</span>
