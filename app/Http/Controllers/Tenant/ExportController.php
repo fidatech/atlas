@@ -88,32 +88,66 @@ class ExportController extends Controller
         return $format;
     }
 
+    /**
+     * Account statement the way a bank prints it: who, which period, a summary per currency, then every line with
+     * the balance of its currency after it. One currency with ?c=, otherwise all of them.
+     */
     public function statement(Request $request, Account $account, string $format, Statement $statement): Response
     {
         $format = $this->format($format);
-        $currency = Currency::query()->findOrFail((int) $request->query('c'));
+        $currency = $request->query('c') ? Currency::query()->find((int) $request->query('c')) : null;
         $from = $request->query('from') ?: null;
-        $to = $request->query('to') ? $request->query('to').' 23:59:59' : null;
-        $data = $statement->for($account, $currency->id, $from, $to);
-        $cr = '0';
-        $dr = '0';
-        $rows = [['', '', '', __('Opening balance'), '', '', $data['opening']]];
-        foreach ($data['lines'] as $l) {
-            $cr = bcadd($cr, (string) $l->credit, 4);
-            $dr = bcadd($dr, (string) $l->debit, 4);
-            $rows[] = [cal_date($l->posted_at, true), $l->number, __('tx.'.$l->type), $l->description, $l->credit, $l->debit, $l->balance];
-        }
-        $closing = $data['closing'];
-        $meta = [
-            __('Account').': '.$account->name.' · #'.$account->number.($account->phone ? ' · '.$account->phone : ''),
-            __('Currency').': '.$currency->code.' — '.$currency->name(),
-            __('Period').': '.(cal_date($request->query('from')) ?: '…').' → '.cal_date($request->query('to') ?: now()),
-            __('Closing balance').': '.money(ltrim($closing, '-')).' '.$currency->code.(bccomp($closing, '0', 4) === 0 ? '' : ' ('.(bccomp($closing, '0', 4) > 0 ? __('Credit') : __('Debit')).')'),
-        ];
+        $to = $request->query('to') ?: null;
+        $data = $statement->for($account, $currency?->id, $from, $to ? $to.' 23:59:59' : null);
+        $all = Lookups::currencies(false)->keyBy('id');
+        $code = fn ($id) => $all[$id]->code ?? '';
+        $word = fn (string $v) => bccomp($v, '0', 4) === 0 ? '' : (bccomp($v, '0', 4) > 0 ? __('Credit') : __('Debit'));
+        $period = ($from ? cal_date($from) : __('Beginning')).' → '.cal_date($to ?: now());
+        $title = __('Account statement').' '.$account->name.($currency ? ' '.$currency->code : '');
+        $name = $title.' '.now()->cal();
 
-        return $this->table($format, __('Account statement').' '.$account->name.' '.$currency->code, $meta, [
-            [__('Date'), 'l', 14], ['#', 'l', 7], [__('Type'), 'l', 11], [__('Description'), 'l', 29], [__('Credit'), 'r', 13], [__('Debit'), 'r', 13], [__('Balance'), 'r', 13],
-        ], $rows, ['', '', '', __('Total'), $cr, $dr, $closing], [4, 5, 6], false, [4 => 'credit', 5 => 'debit', 6 => 'signed']);
+        if ($format === 'xlsx') {
+            abort_unless(class_exists(\ZipArchive::class), 503, 'zip');
+            $rows = [];
+            foreach ($data['currencies'] as $cid => $t) {
+                if ($from) {
+                    $rows[] = [cal_date($from), '', '', __('Opening balance'), $code($cid), '', '', Sheet::num($t['opening']), $word($t['opening'])];
+                }
+            }
+            foreach ($data['lines'] as $l) {
+                $rows[] = [cal_date($l->posted_at, true), $l->number, __('tx.'.$l->type), (string) $l->description, $code($l->currency_id),
+                    Sheet::num($l->credit, true), Sheet::num($l->debit, true), Sheet::num($l->balance), $word($l->balance)];
+            }
+            foreach ($data['currencies'] as $cid => $t) {
+                $rows[] = ['', '', '', __('Closing balance').' '.$code($cid), $code($cid), Sheet::num($t['credit']), Sheet::num($t['debit']), Sheet::num($t['closing']), $word($t['closing'])];
+            }
+            $usd = collect($data['currencies'])->reduce(fn ($t, $c, $cid) => bcadd($t, isset($all[$cid]) ? $all[$cid]->toUsd($c['closing']) : '0', 4), '0');
+            $rows[] = ['', '', '', __('Final balance in dollars'), 'USD', '', '', Sheet::num($usd), $word($usd)];
+            $meta = [$this->company()['company'].' — '.__('Account statement'),
+                __('Account').': '.$account->name.' · #'.$account->number.($account->phone ? ' · '.$account->phone : ''),
+                __('Period').': '.$period, __('Currency').': '.($currency ? $currency->code.' — '.$currency->name() : __('All currencies')),
+                __('Statement date').': '.cal_date(now(), true)];
+
+            return Sheet::download($name, $meta, [__('Date'), '#', __('Type'), __('Description'), __('Currency'), __('Credit'), __('Debit'), __('Balance'), ''],
+                $rows, null, [18, 9, 14, 42, 10, 18, 18, 20, 9], [5 => 'credit', 6 => 'debit', 7 => 'signed', 8 => 'word'], count($data['currencies']) + 1, ['col' => 4, 'cols' => [5, 6, 7]]);
+        }
+
+        abort_unless(extension_loaded('mbstring'), 503, 'pdf');
+        $money = fn ($v, $cid) => money(ltrim((string) $v, '-')).' '.$code($cid);
+
+        return Pdf::view('exports.statement', $this->company() + [
+            'title' => __('Account statement'), 'subtitle' => $period, 'account' => $account, 'period' => $period,
+            'currencyLabel' => $currency ? $currency->code.' — '.$currency->name() : __('All currencies'),
+            'summary' => collect($data['currencies'])->map(fn ($t, $cid) => ['code' => $code($cid), 'opening' => $money($t['opening'], $cid), 'openingSide' => $word($t['opening']),
+                'credit' => $money($t['credit'], $cid), 'debit' => $money($t['debit'], $cid), 'closing' => $money($t['closing'], $cid), 'side' => $word($t['closing']),
+                'sign' => bccomp($t['closing'], '0', 4), 'count' => $t['count']])->values()->all(),
+            'lines' => array_map(fn ($l) => ['date' => cal_date($l->posted_at, true), 'number' => $l->number, 'type' => __('tx.'.$l->type), 'description' => (string) $l->description,
+                'credit' => bccomp((string) $l->credit, '0', 4) > 0 ? $money($l->credit, $l->currency_id) : '', 'debit' => bccomp((string) $l->debit, '0', 4) > 0 ? $money($l->debit, $l->currency_id) : '',
+                'balance' => $money($l->balance, $l->currency_id), 'sign' => bccomp((string) $l->balance, '0', 4), 'side' => $word((string) $l->balance)], $data['lines']),
+            'withOpening' => (bool) $from, 'note' => setting('statement_footer'),
+            'usd' => ($usd = collect($data['currencies'])->reduce(fn ($t, $c, $cid) => bcadd($t, isset($all[$cid]) ? $all[$cid]->toUsd($c['closing']) : '0', 4), '0')),
+            'usdSide' => $word($usd),
+        ], $name, 'A4', 'P');
     }
 
     public function journal(Request $request, string $format): Response

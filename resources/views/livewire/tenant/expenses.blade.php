@@ -133,7 +133,7 @@
              @open-expense.window="show()" @keydown.escape.window="open = false">
             <div x-cloak x-show="open" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="expense-title">
                 <div class="absolute inset-0 bg-ink/50" @click="open = false"></div>
-                <form wire:submit="save" class="relative w-full sm:max-w-[520px] max-h-[94dvh] flex flex-col bg-white rounded-t-[18px] sm:rounded-[16px] shadow-[0_20px_50px_rgba(18,28,45,.28)] overflow-hidden">
+                <form wire:submit="save" @submit="if (parseFloat(String($wire.amount).replace(/,/g, '')) > 0 && String($wire.description).trim() !== '') { open = false; $dispatch('toast', { message: @js(__('Saving…')) }) }" class="relative w-full sm:max-w-[520px] max-h-[94dvh] flex flex-col bg-white rounded-t-[18px] sm:rounded-[16px] shadow-[0_20px_50px_rgba(18,28,45,.28)] overflow-hidden">
                     <div class="bg-gradient-to-br from-[#B91C1C] to-[#EF4444] text-white px-5 py-4 flex items-center gap-3.5 relative overflow-hidden">
                         <svg class="absolute -top-10 -end-8 w-36 h-36 opacity-[.14]" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#fff" stroke-width="14"/></svg>
                         <span class="w-12 h-12 rounded-[13px] bg-white/18 flex items-center justify-center shrink-0">{!! icon('receipt', 'w-6 h-6') !!}</span>

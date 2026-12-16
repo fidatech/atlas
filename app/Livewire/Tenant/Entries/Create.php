@@ -24,7 +24,7 @@ class Create extends Component
     public function render()
     {
         $today = Transaction::query()->withSummary()->where('status', Transaction::POSTED)->where('posted_at', '>=', now()->startOfDay())
-            ->orderByDesc('posted_at')->orderByDesc('id')->limit(300)->get();
+            ->orderByDesc('posted_at')->orderByDesc('id')->limit(100)->get();   // the newest hundred: the journal has the rest
 
         return view('livewire.tenant.entries.create', compact('today'))
             ->title(__('Transactions'))

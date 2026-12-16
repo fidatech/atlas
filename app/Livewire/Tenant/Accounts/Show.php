@@ -8,10 +8,11 @@ use App\Services\Ledger\Posting;
 use App\Services\Ledger\Statement;
 use App\Support\Lookups;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** Account statement: balances per currency, then every line with its running balance, newest first. */
+/** Account statement: balances per currency, then every line of every currency (or of the chosen one) with the running balance of its currency, newest first. */
 class Show extends Component
 {
     public Account $account;
@@ -33,6 +34,10 @@ class Show extends Component
     {
         $this->account = $account;
     }
+
+    /** A dialog on this page saved something: show it. */
+    #[On('entry-saved')]
+    public function saved(): void {}
 
     public function clearDates(): void
     {
@@ -64,25 +69,36 @@ class Show extends Component
     {
         $currencies = Lookups::currencies(false)->keyBy('id');
         $balances = Lookups::balances($this->account);
-        $used = DB::table('account_balances')->where('account_id', $this->account->id)->pluck('currency_id')->all();
-
-        if (! $this->currency || ! in_array($this->currency, $used, true)) {
-            // Open on the currency that matters: the base currency if it has a balance, else the largest balance.
-            $this->currency = collect($balances)->filter(fn ($v) => bccomp($v, '0', 4) !== 0)
-                ->sortByDesc(fn ($v, $id) => ($currencies[$id] ?? null)?->is_base ? PHP_INT_MAX : abs((float) $currencies[$id]?->toUsd(ltrim($v, '-'))))->keys()->first()
-                ?? ($used[0] ?? $currencies->first()?->id);
+        $totals = DB::table('account_balances')->where('account_id', $this->account->id)->get(['currency_id', 'credit_total', 'debit_total'])->keyBy('currency_id');
+        $used = $totals->keys()->all();
+        // the summary: every currency with what came in, what went out, where it stands and its value in dollars
+        $summary = [];
+        $usd = '0';
+        foreach ($currencies as $id => $c) {
+            if (! isset($totals[$id])) {
+                continue;
+            }
+            $balance = $balances[$id] ?? '0';
+            $value = $c->toUsd($balance);
+            $usd = bcadd($usd, $value, 4);
+            $summary[] = ['currency' => $c, 'credit' => (string) $totals[$id]->credit_total, 'debit' => (string) $totals[$id]->debit_total, 'balance' => $balance, 'usd' => $value];
         }
 
-        $statement = $this->currency ? app(Statement::class)->for($this->account, $this->currency, $this->from ?: null, $this->to ? $this->to.' 23:59:59' : null) : null;
+        // every currency in one list unless one is chosen (a card, or a link with ?c=)
+        if ($this->currency && ! in_array($this->currency, $used, true)) {
+            $this->currency = null;
+        }
+
+        $statement = app(Statement::class)->for($this->account, $this->currency, $this->from ?: null, $this->to ? $this->to.' 23:59:59' : null);
         $lines = collect($statement['lines'] ?? [])->reverse()->values();
         $total = $lines->count();
         $lines = $lines->take($this->limit);
 
         $voided = $this->showVoided && auth()->user()->can('transactions.view_voided')
             ? DB::table('transaction_lines as l')->join('transactions as t', 't.id', '=', 'l.transaction_id')
-                ->where('l.account_id', $this->account->id)->where('l.currency_id', $this->currency)->where('l.status', 'voided')
+                ->where('l.account_id', $this->account->id)->when($this->currency, fn ($w) => $w->where('l.currency_id', $this->currency))->where('l.status', 'voided')
                 ->orderByDesc('t.voided_at')->limit(100)
-                ->get(['t.id as transaction_id', 't.number', 't.type', 'l.posted_at', 'l.debit', 'l.credit', 't.description', 't.void_reason', 't.voided_at'])
+                ->get(['t.id as transaction_id', 't.number', 't.type', 'l.posted_at', 'l.currency_id', 'l.debit', 'l.credit', 't.description', 't.void_reason', 't.voided_at'])
             : collect();
 
         $creators = Transaction::query()->whereIn('id', $lines->pluck('transaction_id'))->with('creator:id,name')->get(['id', 'created_by'])
@@ -92,6 +108,8 @@ class Show extends Component
             'currencies' => $currencies,
             'balances' => $balances,
             'used' => $used,
+            'summary' => $summary,
+            'usd' => $usd,
             'statement' => $statement,
             'lines' => $lines,
             'total' => $total,
