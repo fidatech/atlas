@@ -42,8 +42,8 @@
     --color-divider: #EAF0F2;
     --color-track: #E3EAEE;
     --color-chip: #EDF2F4;
-    --color-side: #DFEBEE;
-    --color-side-line: #CADCE1;
+    --color-side: #FFFFFF;
+    --color-side-line: #E6EDEF;
     --radius-card: 18px;
 }
 
@@ -68,7 +68,8 @@
     .num { direction: ltr; unicode-bidi: isolate; font-feature-settings: 'tnum'; }
     /* On table cells keep the page direction so text-end still means the page's end side. */
     td.num, th.num { direction: inherit; unicode-bidi: plaintext; }
-    .card { @apply bg-white border border-line rounded-[18px]; }
+    .card { @apply bg-white border border-[#E3EAED] rounded-[14px] shadow-[0_1px_2px_rgba(18,28,45,.04),0_1px_3px_rgba(18,28,45,.05)]; }
+    .hub-card { @apply bg-white border border-[#E3EAED] rounded-[14px] shadow-[0_1px_2px_rgba(18,28,45,.04)] flex flex-col p-3.5 sm:p-5 sm:min-h-[208px] transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-[0_10px_26px_rgba(14,74,92,.10)]; }
     .btn-brand { @apply btn bg-brand text-white hover:bg-[#0B3D4C]; }
     .btn-credit { @apply btn bg-credit text-white hover:bg-[#126A33]; }
     .btn-debit { @apply btn bg-debit text-white hover:bg-[#A9380A]; }
@@ -91,8 +92,12 @@
     .t td { @apply px-3 py-2.5 border-b border-divider align-top; }
     .t tbody tr:last-child td { @apply border-b-0; }
     .t tfoot td, .t tfoot th { @apply border-t-2 border-line bg-[#F6F9FA] font-extrabold; }
-    .side-link { @apply flex items-center gap-2.5 h-[42px] px-3 rounded-xl text-[14px] font-semibold text-[#3B4C52] hover:bg-white/60; }
-    .side-link[aria-current='page'] { @apply bg-white text-brand font-bold shadow-[0_1px_2px_rgba(14,74,92,.10),0_0_0_1px_var(--color-side-line)]; }
+    .side-link { @apply relative flex items-center gap-2.5 h-9 px-2.5 rounded-[9px] text-[13px] font-semibold text-[#4A5A60] hover:bg-[#F3F7F8] hover:text-brand; }
+    .side-link svg { @apply text-[#6B7C82]; }
+    .side-link:hover svg { @apply text-brand; }
+    .side-link[aria-current='page'] { @apply bg-brand-soft text-brand font-bold; }
+    .side-link[aria-current='page'] svg { @apply text-brand; }
+    .side-link[aria-current='page']::before { content: ''; @apply absolute -start-2.5 top-2 bottom-2 w-[3px] rounded-e-[3px] bg-brand; }
     .tab-link { @apply flex flex-col items-center gap-0.5 text-[11.5px] font-semibold text-muted; }
     .tab-link[aria-current='page'] { @apply text-brand font-bold; }
     .amount-credit { @apply text-credit; }

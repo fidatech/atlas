@@ -67,6 +67,6 @@ class Roles extends Component
             'roles' => Role::query()->withCount('users')->orderBy('id')->get(),
             'groups' => $groups,
             'role' => $this->roleId ? Role::query()->find($this->roleId) : null,
-        ])->title(__('Roles & permissions'));
+        ])->title(__('Roles & permissions'))->layoutData(['back' => route('administration')]);
     }
 }

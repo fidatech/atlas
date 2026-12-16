@@ -20,6 +20,6 @@ class Activity extends Component
         return view('livewire.tenant.settings.activity', [
             'items' => Log::query()->with('causer')->when($this->log !== '', fn ($q) => $q->where('log_name', $this->log))->latest('id')->paginate(40),
             'logs' => Log::query()->distinct()->pluck('log_name'),
-        ])->title(__('Activity log'));
+        ])->title(__('Activity log'))->layoutData(['back' => route('administration')]);
     }
 }

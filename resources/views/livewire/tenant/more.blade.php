@@ -7,22 +7,15 @@
         </span>
         {!! icon('back', 'w-5 h-5 text-muted rtl:rotate-180') !!}
     </a>
-    @foreach ($sections as $section)
-        @php $items = array_filter($section['items'], [\App\Support\Nav::class, 'allowed']); @endphp
-        @continue(! $items)
-        <section>
-            <div class="px-1 pb-1.5 text-[12.5px] font-bold text-muted">{{ $section['section'] }}</div>
-            <div class="card overflow-hidden">
-                @foreach ($items as $item)
-                    <a href="{{ route($item['route']) }}" wire:navigate class="row-link">
-                        <x-tone-icon :icon="$item['icon']" tone="brand" size="w-9 h-9" />
-                        <span class="flex-1 font-bold text-[14.5px]">{{ $item['label'] }}</span>
-                        {!! icon('back', 'w-4 h-4 text-muted rtl:rotate-180') !!}
-                    </a>
-                @endforeach
-            </div>
-        </section>
-    @endforeach
+    <div class="card overflow-hidden">
+        @foreach ($items as $item)
+            <a href="{{ route($item['route']) }}" wire:navigate class="row-link">
+                <x-tone-icon :icon="$item['icon']" tone="brand" size="w-9 h-9" />
+                <span class="flex-1 font-bold text-[14.5px]">{{ $item['label'] }}</span>
+                {!! icon('back', 'w-4 h-4 text-muted rtl:rotate-180') !!}
+            </a>
+        @endforeach
+    </div>
     <section>
         <div class="px-1 pb-1.5 text-[12.5px] font-bold text-muted">{{ __('Language') }}</div>
         <div class="seg">

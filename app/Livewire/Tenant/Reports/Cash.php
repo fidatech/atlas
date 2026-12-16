@@ -37,6 +37,6 @@ class Cash extends Component
             'rows' => $rows,
             'totalUsd' => $rows->reduce(fn ($c, $r) => bcadd($c, $r['usd'], 4), '0'),
             'day' => $date,
-        ])->title(__('Cash'));
+        ])->title(__('Cash'))->layoutData(['back' => route('reports')]);
     }
 }

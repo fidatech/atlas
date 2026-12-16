@@ -121,6 +121,6 @@ class Company extends Component
 
     public function render()
     {
-        return view('livewire.tenant.settings.company', ['logoUrl' => company_logo_url()])->title(__('Company'));
+        return view('livewire.tenant.settings.company', ['logoUrl' => company_logo_url()])->title(__('Company'))->layoutData(['back' => route('administration')]);
     }
 }
