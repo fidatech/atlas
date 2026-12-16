@@ -7,6 +7,7 @@ name: deploy
 #
 # Start it by changing the file .github/deploy-fidaerp on main. Its first line is one of:
 #   check                      look at the account, change nothing
+#   deploy demo                as deploy, and fill the demo client with fresh demo data
 #   clean fidaerp.com          back up, then remove the old website files, folders, databases, subdomains and
 #                              cron jobs of the account (mail, SSL and SSH keys stay). Refuses unless fidaerp.com
 #                              is the main domain of the account; for an addon domain only its own folder is cleaned.
@@ -68,6 +69,8 @@ jobs:
             *) echo "::error::The first line of .github/deploy-fidaerp must be check, clean $DOMAIN or deploy."; exit 1 ;;
           esac
           echo "ACTION=$ACTION" >> "$GITHUB_ENV"
+          # "deploy demo": also fill the demo client with demo data again
+          echo "$LINE" | grep -qw demo && echo "DEMO=1" >> "$GITHUB_ENV" || echo "DEMO=0" >> "$GITHUB_ENV"
           echo "Action: $ACTION" | tee report.txt
           for name in SSH_HOST SSH_USER SSH_KEY; do
             if [ -z "${!name}" ]; then
@@ -277,7 +280,7 @@ jobs:
       - name: Migrate, control panel user, demo client, cron
         if: env.ACTION == 'deploy'
         run: |
-          ssh server "PHP='$REMOTE_PHP' APP_DIR='$APP_DIR' DOMAIN='$DOMAIN' ADMIN_EMAIL='$ADMIN_EMAIL' ADMIN_NAME='$ADMIN_NAME' SHA='$GITHUB_SHA' bash -s" <<'SH' | tee -a report.txt
+          ssh server "PHP='$REMOTE_PHP' APP_DIR='$APP_DIR' DOMAIN='$DOMAIN' ADMIN_EMAIL='$ADMIN_EMAIL' ADMIN_NAME='$ADMIN_NAME' SHA='$GITHUB_SHA' DEMO='$DEMO' bash -s" <<'SH' | tee -a report.txt
           set -e
           cd "$HOME/$APP_DIR"
           mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
@@ -296,6 +299,7 @@ jobs:
             echo "Control panel user and demo client made; login saved in ~/atlas-admin-login.txt"
           fi
           [ -e public/storage ] || "$PHP" artisan storage:link || true
+          if [ "$DEMO" = "1" ]; then "$PHP" artisan atlas:demo demo --fresh 2>&1 | tail -3; fi
           "$PHP" artisan config:cache
           "$PHP" artisan route:cache
           "$PHP" artisan view:cache

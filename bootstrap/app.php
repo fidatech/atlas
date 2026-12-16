@@ -3,6 +3,7 @@
 use App\Http\Middleware\CentralOnly;
 use App\Http\Middleware\CheckSubscription;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\StaffCan;
 use App\Http\Middleware\TouchLastSeen;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -31,9 +32,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'seen' => TouchLastSeen::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
+            'staff' => StaffCan::class,
         ]);
-        $middleware->redirectGuestsTo(fn () => tenancy()->initialized ? route('login') : route('admin.login'));
-        $middleware->redirectUsersTo(fn () => tenancy()->initialized ? route('dashboard') : route('admin.tenants'));
+        $middleware->redirectGuestsTo(fn ($request) => tenancy()->initialized ? route('login') : ($request->is('reseller*') ? route('reseller.login') : route('admin.login')));
+        $middleware->redirectUsersTo(fn ($request) => tenancy()->initialized ? route('dashboard') : ($request->is('reseller*') ? route('reseller.home') : route('admin.home')));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

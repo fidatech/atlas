@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\SetLocale;
+use App\Support\Central\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,7 +53,8 @@ class AuthController extends Controller
 
     public function expired(): View|RedirectResponse
     {
-        return view('auth.expired', ['company' => setting('company_name', tenant('name'))]);
+        return view('auth.expired', ['company' => setting('company_name', tenant('name')), 'suspended' => tenant('status') === 'suspended',
+            'whatsapp' => preg_replace('/\D+/', '', (string) Settings::get('support_whatsapp'))]);
     }
 
     public function manifest(): JsonResponse

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Central\Announcement;
 use App\Models\Subscription;
 use Closure;
 use Illuminate\Http\Request;
@@ -23,8 +24,12 @@ class CheckSubscription
         ));
 
         View::share('subscription', $sub);
+        View::share('announcements', Cache::remember("tenant:{$tenantId}:announcements", 120, fn () => tenancy()->central(
+            fn () => Announcement::query()->showingFor($tenantId)->latest('id')->limit(3)->get(['id', 'title', 'body', 'level'])
+        )));
 
-        if ($sub && ! $sub->isUsable() && ! $request->routeIs('subscription.expired', 'logout', 'login')) {
+        $suspended = Cache::remember("tenant:{$tenantId}:status", 120, fn () => tenant('status')) === 'suspended';
+        if (($suspended || ($sub && ! $sub->isUsable())) && ! $request->routeIs('subscription.expired', 'logout', 'login', 'support')) {
             return redirect()->route('subscription.expired');
         }
 

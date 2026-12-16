@@ -15,6 +15,11 @@
                 {!! icon('back', 'w-4 h-4 text-muted rtl:rotate-180') !!}
             </a>
         @endforeach
+        <a href="{{ route('support') }}" wire:navigate class="row-link">
+            <x-tone-icon icon="mail" tone="credit" size="w-9 h-9" />
+            <span class="flex-1 font-bold text-[14.5px]">{{ __('Support') }}</span>
+            {!! icon('back', 'w-4 h-4 text-muted rtl:rotate-180') !!}
+        </a>
     </div>
     <section>
         <div class="px-1 pb-1.5 text-[12.5px] font-bold text-muted">{{ __('Language') }}</div>

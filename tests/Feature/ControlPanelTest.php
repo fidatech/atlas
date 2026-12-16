@@ -1,0 +1,159 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Livewire\Admin\ClientShow;
+use App\Livewire\Admin\Sellers;
+use App\Livewire\Reseller\Home as ResellerHome;
+use App\Livewire\Tenant\Support;
+use App\Models\Account;
+use App\Models\Central\Announcement;
+use App\Models\Central\Invoice;
+use App\Models\Central\Payment;
+use App\Models\Central\Seller;
+use App\Models\Central\SellerClaim;
+use App\Models\Central\Ticket;
+use App\Models\Plan;
+use App\Models\User;
+use App\Services\Central\Billing;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Tests\Feature\Concerns\UsesClient;
+use Tests\TestCase;
+
+/** The control panel: every page for the owner, roles, billing that extends subscriptions, resellers, support, suspension. */
+class ControlPanelTest extends TestCase
+{
+    use UsesClient;
+
+    private User $owner;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->makeClient('phpunit_cp');
+        $this->owner = User::query()->updateOrCreate(['email' => 'boss@fida.af'], ['name' => 'Boss', 'password' => 'secret123', 'is_active' => true]);
+        $this->owner->forceFill(['staff_role' => 'owner'])->save();
+    }
+
+    protected function tearDown(): void
+    {
+        if (tenancy()->initialized) {
+            tenancy()->end();
+        }
+        SellerClaim::query()->where('tenant_id', 'phpunit_cp')->delete();
+        Payment::query()->where('tenant_id', 'phpunit_cp')->delete();
+        Invoice::query()->where('tenant_id', 'phpunit_cp')->delete();
+        $this->dropClient();
+        Seller::query()->where('email', 'seller@test.af')->delete();
+        User::query()->whereIn('email', ['boss@fida.af', 'help@fida.af'])->delete();
+        Announcement::query()->where('title', 'New feature')->delete();
+        parent::tearDown();
+    }
+
+    public function test_owner_opens_every_page(): void
+    {
+        $this->actingAs($this->owner);
+        $inv = app(Billing::class)->invoice($this->client, null, 12, '300.00');
+        $pay = app(Billing::class)->pay($this->client, '300.00', 'cash', now()->toDateString(), $inv->id);
+        $seller = Seller::query()->create(['name' => 'Ahmad', 'email' => 'seller@test.af', 'commission_type' => 'percent', 'commission_value' => 20]);
+        foreach (['/admin', '/admin/clients', '/admin/clients/phpunit_cp', '/admin/clients/phpunit_cp?tab=billing', '/admin/clients/phpunit_cp?tab=system',
+            '/admin/clients/phpunit_cp?tab=support', '/admin/clients-new', '/admin/sign-ups', '/admin/invoices', '/admin/payments', '/admin/subscriptions',
+            '/admin/renewals', '/admin/plans', '/admin/resellers', '/admin/resellers/'.$seller->id, '/admin/income', '/admin/announcements', '/admin/tickets',
+            '/admin/backups', '/admin/health', '/admin/logs', '/admin/staff', '/admin/settings',
+            '/admin/invoices/'.$inv->id.'/print', '/admin/payments/'.$pay->id.'/receipt'] as $path) {
+            $this->get('http://localhost'.$path)->assertOk();
+        }
+    }
+
+    public function test_roles_limit_the_panel(): void
+    {
+        $support = User::query()->create(['name' => 'Help', 'email' => 'help@fida.af', 'password' => 'secret123', 'is_active' => true]);
+        $support->forceFill(['staff_role' => 'support'])->save();
+        $this->actingAs($support);
+        $this->get('http://localhost/admin/tickets')->assertOk();
+        foreach (['/admin/payments', '/admin/staff', '/admin/settings', '/admin/resellers', '/admin/income'] as $path) {
+            $this->get('http://localhost'.$path)->assertForbidden();
+        }
+        $this->get('http://localhost/admin')->assertOk()->assertDontSee(route('admin.payments'), false);
+    }
+
+    public function test_paying_an_invoice_extends_the_subscription_and_pays_the_reseller(): void
+    {
+        $this->actingAs($this->owner);
+        $plan = Plan::query()->create(['name' => 'Standard', 'price' => 300, 'period' => 'year']);
+        $seller = Seller::query()->create(['name' => 'Ahmad', 'email' => 'seller@test.af', 'commission_type' => 'percent', 'commission_value' => 20, 'password' => 'secret123']);
+        $this->client->forceFill(['seller_id' => $seller->id])->save();
+        $end = $this->client->subscription->ends_at->copy();
+
+        Livewire::test(ClientShow::class, ['tenant' => $this->client])
+            ->set('invPlan', (string) $plan->id)->call('createInvoice')->assertHasNoErrors()
+            ->set('payMethod', 'bank')->call('recordPayment')->assertHasNoErrors();
+
+        $inv = Invoice::query()->where('tenant_id', 'phpunit_cp')->sole();
+        $this->assertSame('paid', $inv->status);
+        $this->assertSame('300.00', (string) $inv->total);
+        $p = Payment::query()->where('tenant_id', 'phpunit_cp')->sole();
+        $this->assertSame('60.00', (string) $p->commission);
+        $this->assertSame($end->copy()->addYear()->subDay()->toDateString(), $this->client->fresh()->subscription->ends_at->toDateString());
+        $this->assertSame('60.00', $seller->account()['balance']);
+
+        // the reseller reports money he took; staff confirm it
+        $this->actingAs($seller, 'seller');
+        Livewire::test(ResellerHome::class)->set('tenantId', 'phpunit_cp')->set('amount', '100')->call('claim')->assertHasNoErrors();
+        $this->actingAs($this->owner);
+        Livewire::test(Sellers::class)->call('confirm', SellerClaim::query()->sole()->id);
+        $this->assertSame('confirmed', SellerClaim::query()->sole()->status);
+        // earned 60 + 20; holds 100 of ours → he owes us 20
+        $this->assertSame('-20.00', $seller->fresh()->account()['balance']);
+
+        app(Billing::class)->cancel($p->fresh());
+        $this->assertSame('unpaid', $inv->fresh()->status);
+    }
+
+    public function test_client_asks_for_help_and_sees_announcements_and_suspension(): void
+    {
+        Announcement::query()->create(['title' => 'New feature', 'body' => 'Hawala reports are here', 'level' => 'info']);
+        $owner = $this->client->run(fn () => User::where('email', 'owner@test.af')->first());
+        $this->actingAs($owner);
+        $this->get('http://phpunit_cp.localhost/')->assertOk()->assertSee('New feature');
+
+        $this->client->run(fn () => Livewire::test(Support::class)->set('subject', 'Printer')->set('body', 'It does not print')->call('create')->assertHasNoErrors());
+        $t = Ticket::query()->where('tenant_id', 'phpunit_cp')->sole();
+        $this->assertSame('open', $t->status);
+        $this->actingAs($this->owner);
+        $this->get('http://localhost/admin/tickets/'.$t->id)->assertOk()->assertSee('It does not print');
+
+        $this->client->forceFill(['status' => 'suspended'])->save();
+        Cache::forget('tenant:phpunit_cp:status');
+        tenancy()->end(); // the next request finds the client afresh, as a real request does
+        $this->actingAs($owner);
+        $this->get('http://phpunit_cp.localhost/')->assertRedirect('http://phpunit_cp.localhost/subscription-expired');
+        $this->get('http://phpunit_cp.localhost/support')->assertOk();
+    }
+
+    public function test_demo_data_is_posted_through_the_ledger(): void
+    {
+        $this->artisan('atlas:demo', ['tenant' => 'phpunit_cp', '--days' => 6])->assertSuccessful();
+        $this->client->run(function () {
+            $this->assertGreaterThan(40, Account::query()->where('is_system', false)->count());
+            $this->assertGreaterThan(20, DB::table('transactions')->count());
+            $off = DB::select('SELECT b.account_id FROM account_balances b LEFT JOIN (SELECT account_id, currency_id, SUM(debit) d, SUM(credit) c FROM transaction_lines WHERE status = ? GROUP BY account_id, currency_id) l ON l.account_id = b.account_id AND l.currency_id = b.currency_id WHERE ROUND(b.debit_total - COALESCE(l.d, 0), 4) <> 0 OR ROUND(b.credit_total - COALESCE(l.c, 0), 4) <> 0', ['posted']);
+            $this->assertSame([], $off);
+            $this->assertTrue(User::query()->where('email', 'demo@fidaerp.com')->first()->hasRole('Owner'));
+        });
+        $this->assertTrue((bool) $this->client->fresh()->is_demo);
+    }
+
+    public function test_staff_can_open_a_client_as_its_owner(): void
+    {
+        $this->actingAs($this->owner);
+        $to = $this->post('http://localhost/admin/clients/phpunit_cp/enter')->assertRedirect()->headers->get('Location');
+        $this->assertStringContainsString('phpunit_cp.localhost/enter/', $to);
+        auth()->forgetGuards();
+        $path = parse_url($to, PHP_URL_PATH);
+        $this->get('http://phpunit_cp.localhost'.$path)->assertRedirect('http://phpunit_cp.localhost');
+        $this->get('http://phpunit_cp.localhost'.$path)->assertForbidden();
+    }
+}

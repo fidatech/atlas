@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Stancl\Tenancy\Database\Concerns\CentralConnection;
 
 class Subscription extends Model
@@ -28,6 +29,12 @@ class Subscription extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(SubscriptionPayment::class);
+    }
+
+    /** The day it stops working (end of trial or of the paid period). */
+    public function until(): ?Carbon
+    {
+        return $this->status === 'trial' ? $this->trial_ends_at : $this->ends_at;
     }
 
     public function isUsable(): bool

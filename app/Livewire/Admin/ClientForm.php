@@ -2,9 +2,12 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\Central\AdminLog;
+use App\Models\Central\Seller;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\Tenancy\ClientCreator;
+use App\Support\Central\Settings;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -26,11 +29,22 @@ class ClientForm extends Component
 
     public int $trialDays = 14;
 
+    public function mount(): void
+    {
+        $this->trialDays = (int) Settings::get('trial_days');
+    }
+
     public string $ownerName = '';
 
     public string $ownerEmail = '';
 
     public string $ownerPassword = '';
+
+    public string $ownerPhone = '';
+
+    public string $province = '';
+
+    public ?string $sellerId = null;
 
     public function updatedId(): void
     {
@@ -52,6 +66,9 @@ class ClientForm extends Component
             'ownerName' => 'required|string|max:100',
             'ownerEmail' => 'required|email|max:150',
             'ownerPassword' => 'required|string|min:8',
+            'ownerPhone' => 'nullable|string|max:40',
+            'province' => 'nullable|string|max:100',
+            'sellerId' => 'nullable|exists:sellers,id',
         ]);
 
         try {
@@ -59,7 +76,9 @@ class ClientForm extends Component
                 'id' => $this->id, 'name' => $this->name, 'domain' => $this->domain, 'locale' => $this->locale,
                 'plan_id' => $this->planId ?: null, 'trial_days' => $this->trialDays,
                 'owner_name' => $this->ownerName, 'owner_email' => $this->ownerEmail, 'owner_password' => $this->ownerPassword,
+                'owner_phone' => $this->ownerPhone ?: null, 'province' => $this->province ?: null, 'seller_id' => $this->sellerId ?: null,
             ]);
+            AdminLog::record('client.created', $this->name, $tenant->id);
         } catch (Throwable $e) {
             report($e);
             $this->addError('id', __('The client could not be created: :e', ['e' => $e->getMessage()]));
@@ -74,7 +93,7 @@ class ClientForm extends Component
 
     public function render()
     {
-        return view('livewire.admin.client-form', ['plans' => Plan::query()->where('is_active', true)->get()])
-            ->title(__('New client'))->layoutData(['back' => route('admin.tenants')]);
+        return view('livewire.admin.client-form', ['plans' => Plan::query()->where('is_active', true)->get(), 'sellers' => Seller::query()->where('is_active', true)->orderBy('name')->get()])
+            ->title(__('New client'))->layoutData(['back' => route('admin.tenants'), 'backLabel' => __('Clients'), 'icon' => 'building']);
     }
 }

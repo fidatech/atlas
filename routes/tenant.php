@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Tenant\AuthController;
 use App\Http\Controllers\Tenant\BrandController;
+use App\Http\Controllers\Tenant\EnterController;
 use App\Http\Controllers\Tenant\LookupController;
 use App\Http\Controllers\Tenant\StatementExportController;
 use App\Livewire\Tenant;
@@ -25,6 +26,7 @@ Route::middleware(['web', InitializeTenancyByDomain::class, PreventAccessFromCen
     });
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/language/{locale}', [AuthController::class, 'language'])->name('language');
+    Route::get('/enter/{token}', EnterController::class)->middleware('throttle:10,1')->name('enter');
 
     Route::middleware(['auth', 'seen', 'subscription'])->group(function () {
         Route::get('/subscription-expired', [AuthController::class, 'expired'])->name('subscription.expired');
@@ -57,6 +59,7 @@ Route::middleware(['web', InitializeTenancyByDomain::class, PreventAccessFromCen
         Route::get('/reports/profit', Tenant\Reports\Profit::class)->middleware('permission:reports.profit')->name('reports.profit');
 
         Route::get('/notifications', Tenant\Notifications::class)->name('notifications');
+        Route::get('/support', Tenant\Support::class)->name('support');
         Route::get('/profile', Tenant\Profile::class)->name('profile');
 
         Route::get('/settings', Tenant\Settings\Company::class)->middleware('permission:settings.manage')->name('settings.company');

@@ -49,6 +49,6 @@ class Plans extends Component
 
     public function render()
     {
-        return view('livewire.admin.plans', ['plans' => Plan::query()->withCount('subscriptions')->get()])->title(__('Plans'));
+        return view('livewire.admin.plans', ['plans' => Plan::query()->withCount('subscriptions')->get()])->title(__('Plans'))->layoutData(['icon' => 'receipt']);
     }
 }
