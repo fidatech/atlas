@@ -10,8 +10,6 @@ class CreateTenantsTable extends Migration
 {
     /**
      * Run the migrations.
-     *
-     * @return void
      */
     public function up(): void
     {
@@ -20,7 +18,7 @@ class CreateTenantsTable extends Migration
 
             $table->string('name');
             $table->string('status', 20)->default('active'); // active, suspended
-            $table->string('locale', 5)->default('ps');
+            $table->string('locale', 5)->default('fa');
 
             $table->timestamps();
             $table->json('data')->nullable();
@@ -29,8 +27,6 @@ class CreateTenantsTable extends Migration
 
     /**
      * Reverse the migrations.
-     *
-     * @return void
      */
     public function down(): void
     {

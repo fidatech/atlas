@@ -8,6 +8,7 @@ use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Spatie\Permission\PermissionRegistrar;
 use Stancl\JobPipeline\JobPipeline;
 use Stancl\Tenancy\Events;
 use Stancl\Tenancy\Jobs;
@@ -76,10 +77,20 @@ class TenancyServiceProvider extends ServiceProvider
             Events\EndingTenancy::class => [],
             Events\TenancyEnded::class => [
                 Listeners\RevertToCentralContext::class,
+                function () {
+                    config(['permission.cache.key' => 'spatie.permission.cache']);
+                    app(PermissionRegistrar::class)->initializeCache();
+                },
             ],
 
             Events\BootstrappingTenancy::class => [],
-            Events\TenancyBootstrapped::class => [],
+            Events\TenancyBootstrapped::class => [
+                // Permissions are cached; give every client its own cache key (they have their own role and permission ids).
+                function (Events\TenancyBootstrapped $event) {
+                    config(['permission.cache.key' => 'spatie.permission.cache.'.$event->tenancy->tenant->getTenantKey()]);
+                    app(PermissionRegistrar::class)->initializeCache();
+                },
+            ],
             Events\RevertingToCentralContext::class => [],
             Events\RevertedToCentralContext::class => [],
 

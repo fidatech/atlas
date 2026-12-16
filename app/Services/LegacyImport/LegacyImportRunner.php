@@ -4,7 +4,9 @@ namespace App\Services\LegacyImport;
 
 use App\Models\Tenant;
 use App\Models\TenantImport;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -42,11 +44,10 @@ class LegacyImportRunner
     /**
      * @param  array{currency_codes?:array<int,string>, rates?:array<string,string>}  $options
      */
-    public function import(Tenant $tenant, string $path, array $options = [], bool $alreadyLoaded = false, ?int $userId = null): TenantImport
+    public function import(Tenant $tenant, string $path, array $options = [], bool $alreadyLoaded = false, ?int $userId = null, ?TenantImport $record = null): TenantImport
     {
-        $record = TenantImport::query()->create([
+        $values = [
             'tenant_id' => $tenant->getTenantKey(),
-            'file_name' => basename($path),
             'file_path' => $path,
             'file_hash' => hash_file('sha256', $path),
             'file_size' => filesize($path) ?: 0,
@@ -54,7 +55,13 @@ class LegacyImportRunner
             'options' => $options,
             'started_by' => $userId,
             'started_at' => now(),
-        ]);
+            'error' => null,
+        ];
+        if ($record) {
+            $record->update($values);
+        } else {
+            $record = TenantImport::query()->create($values + ['file_name' => basename($path)]);
+        }
 
         try {
             $pre = $alreadyLoaded ? (new PreCheck)->run() : $this->precheck($path);
@@ -65,16 +72,32 @@ class LegacyImportRunner
                 throw new ImportFailed(implode(' ', $pre['blocking']));
             }
 
-            $this->say('Resetting the client database');
-            Artisan::call('tenants:migrate-fresh', ['--tenants' => [$tenant->getTenantKey()]]);
+            // Import into a separate work database; the client's live database is swapped only after every
+            // reconciliation check passes. A failed import leaves the live data exactly as it was.
+            $live = $tenant->database()->getName();
+            $work = $live.'_import';
+            $central = DB::connection(config('tenancy.database.central_connection'));
+            $central->statement("DROP DATABASE IF EXISTS `{$work}`");
+            $central->statement("CREATE DATABASE `{$work}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
 
-            tenancy()->initialize($tenant);
             try {
+                tenancy()->initialize($tenant);
+                config(['database.connections.tenant.database' => $work]);
+                DB::purge('tenant');
+                $this->say('Preparing a fresh database');
+                Artisan::call('migrate', ['--database' => 'tenant', '--path' => database_path('migrations/tenant'), '--realpath' => true, '--force' => true]);
                 $report = (new LegacyImporter($options))->onProgress(fn ($m) => $this->say($m))->run();
-            } finally {
+            } catch (Throwable $e) {
                 tenancy()->end();
+                DB::purge('tenant');
+                $central->statement("DROP DATABASE IF EXISTS `{$work}`");
+                throw $e;
             }
+            tenancy()->end();
+            DB::purge('tenant');
 
+            $this->say('Switching the client to the imported data');
+            $report['previous_data_kept_in'] = $this->swap($central, $live, $work);
             $record->update(['status' => 'succeeded', 'report' => $report, 'finished_at' => now()]);
         } catch (ImportFailed $e) {
             $record->update(['status' => 'failed', 'error' => $e->getMessage(), 'report' => $e->report ?: null, 'finished_at' => now()]);
@@ -84,5 +107,34 @@ class LegacyImportRunner
         }
 
         return $record->fresh();
+    }
+
+    /**
+     * Move the live tables into a dated backup database and the imported tables into the live database,
+     * in one RENAME TABLE statement (atomic in MySQL/MariaDB). Returns the backup database name.
+     */
+    private function swap(Connection $db, string $live, string $work): string
+    {
+        $backup = $live.'_before_'.now()->format('Ymd_His');
+        $tables = fn (string $schema) => array_map(fn ($r) => $r->t, $db->select('SELECT table_name AS t FROM information_schema.tables WHERE table_schema = ?', [$schema]));
+
+        $db->statement("CREATE DATABASE IF NOT EXISTS `{$live}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        $db->statement("CREATE DATABASE `{$backup}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        $pairs = [];
+        foreach ($tables($live) as $t) {
+            $pairs[] = "`{$live}`.`{$t}` TO `{$backup}`.`{$t}`";
+        }
+        foreach ($tables($work) as $t) {
+            $pairs[] = "`{$work}`.`{$t}` TO `{$live}`.`{$t}`";
+        }
+        $db->statement('SET FOREIGN_KEY_CHECKS=0');
+        try {
+            $db->statement('RENAME TABLE '.implode(', ', $pairs));
+        } finally {
+            $db->statement('SET FOREIGN_KEY_CHECKS=1');
+        }
+        $db->statement("DROP DATABASE IF EXISTS `{$work}`");
+
+        return $backup;
     }
 }

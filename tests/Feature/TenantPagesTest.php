@@ -1,0 +1,88 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Account;
+use App\Models\Currency;
+use App\Models\Subscription;
+use App\Models\User;
+use App\Services\Ledger\Posting;
+use Illuminate\Support\Facades\Cache;
+use Tests\Feature\Concerns\UsesClient;
+use Tests\TestCase;
+
+/** Every client page answers for the owner, and the cashier is kept out of management pages. */
+class TenantPagesTest extends TestCase
+{
+    use UsesClient;
+
+    private string $base = 'http://phpunit_pages.localhost';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->makeClient('phpunit_pages');
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $a = Account::create(['number' => 2, 'type' => 'customer', 'name' => 'Kamal', 'whatsapp' => '+93700000000']);
+            $p = app(Posting::class);
+            $p->entry($a, Currency::where('code', 'USD')->first(), '100', 'credit', true, 'first');
+            $p->exchange($a, Currency::where('code', 'USD')->first(), '10', Currency::where('code', 'AFN')->first(), '700', 'account');
+            $p->hawalaIn(Account::system(Account::CASH), Currency::where('code', 'USD')->first(), '50', '0', ['receiver_name' => 'Gul']);
+        });
+        auth()->forgetGuards();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->dropClient();
+        parent::tearDown();
+    }
+
+    private function as(string $email): static
+    {
+        $user = $this->client->run(fn () => User::where('email', $email)->first());
+
+        return $this->actingAs($user);
+    }
+
+    public function test_guest_is_sent_to_login_and_can_sign_in(): void
+    {
+        $this->get($this->base.'/')->assertRedirect($this->base.'/login');
+        $this->get($this->base.'/login')->assertOk()->assertSee('Test Sarafi');
+        $this->post($this->base.'/login', ['email' => 'owner@test.af', 'password' => 'secret123'])->assertRedirect($this->base);
+    }
+
+    public function test_owner_sees_every_page(): void
+    {
+        $this->as('owner@test.af');
+        $accountId = $this->client->run(fn () => Account::where('number', 2)->value('id'));
+        $usd = $this->client->run(fn () => Currency::where('code', 'USD')->value('id'));
+        foreach (['/', '/more', '/accounts', '/accounts/new', "/accounts/{$accountId}", "/accounts/{$accountId}/edit", '/entry', '/entry?mode=transfer',
+            '/journal', '/exchanges', '/exchanges/new', '/hawalas', '/hawalas?tab=all', '/hawalas/new', '/expenses', '/reports/cash',
+            '/reports/balances', '/reports/profit', '/notifications', '/profile', '/settings', '/settings/currencies', '/settings/grades',
+            '/settings/users', '/settings/roles', '/settings/activity', '/manifest.webmanifest', '/lookup/accounts?q=Kam'] as $path) {
+            $this->get($this->base.$path)->assertOk();
+        }
+        $this->get($this->base."/accounts/{$accountId}/statement.csv?c={$usd}")->assertOk()->assertDownload();
+        $this->get($this->base.'/lookup/accounts?q=Kam')->assertJsonFragment(['name' => 'Kamal']);
+    }
+
+    public function test_cashier_cannot_open_management_pages(): void
+    {
+        $this->as('cashier@test.af');
+        $this->get($this->base.'/entry')->assertOk();
+        foreach (['/settings', '/settings/users', '/settings/roles', '/reports/profit'] as $path) {
+            $this->get($this->base.$path)->assertForbidden();
+        }
+    }
+
+    public function test_expired_subscription_is_blocked(): void
+    {
+        Subscription::where('tenant_id', 'phpunit_pages')->update(['ends_at' => now()->subDay()]);
+        Cache::forget('tenant:phpunit_pages:subscription');
+        $this->as('owner@test.af');
+        $this->get($this->base.'/')->assertRedirect($this->base.'/subscription-expired');
+        $this->get($this->base.'/subscription-expired')->assertOk();
+    }
+}

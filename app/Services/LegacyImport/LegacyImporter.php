@@ -167,7 +167,8 @@ class LegacyImporter
             'receipt_note_1' => $d->note1 ?? null,
             'receipt_note_2' => $d->note2 ?? null,
             'theme_color' => $d->background ?? null,
-            'default_locale' => in_array($d->lang ?? null, ['ps', 'en'], true) ? $d->lang : (($d->lang ?? null) === 'pr' ? 'fa' : 'ps'),
+            // Old system: ps, en or pr (Persian = Dari). Anything else falls back to Dari.
+            'locale' => in_array($d->lang ?? null, ['ps', 'en'], true) ? $d->lang : 'fa',
         ];
         $now = now();
         foreach ($map as $key => $value) {
@@ -181,7 +182,7 @@ class LegacyImporter
             return;
         }
         $seen = [];
-        $locale = $this->dst->table('settings')->where('key', 'default_locale')->value('value') ?? 'ps';
+        $locale = null; // users follow the company language until they choose their own
         $ownerRole = $this->dst->table('roles')->where('name', 'Owner')->value('id');
 
         foreach ($this->src->table('users')->orderBy('id')->get() as $u) {
