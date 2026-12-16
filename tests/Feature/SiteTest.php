@@ -10,6 +10,13 @@ use Tests\TestCase;
 /** The public website: pages, the address check, sign-up and "find your company". */
 class SiteTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // the website reads plans from the central database
+        $this->artisan('migrate', ['--force' => true]);
+    }
+
     private string $base = 'http://localhost';
 
     protected function tearDown(): void
