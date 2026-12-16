@@ -13,33 +13,59 @@
         @endcan
     </x-slot:actions>
 
-    {{-- Balances per currency (tap to switch) --}}
-    <section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 print:hidden">
-        @foreach ($used as $cid)
-            @php $v = $balances[$cid] ?? '0'; $c = $currencies[$cid] ?? null; @endphp
-            @continue(! $c)
-            <button type="button" wire:click="$set('currency', {{ $cid }})"
-                    class="card text-start p-3.5 {{ $cid === $currency ? 'ring-2 ring-brand border-brand' : '' }}">
-                <div class="flex items-center justify-between text-[12.5px] font-semibold text-muted">
-                    <span>{{ $c->name() }}</span>
-                    <span class="{{ bccomp($v, '0', 4) > 0 ? 'text-credit' : (bccomp($v, '0', 4) < 0 ? 'text-debit' : '') }}">
-                        {{ bccomp($v, '0', 4) > 0 ? __('credit') : (bccomp($v, '0', 4) < 0 ? __('debit') : __('settled')) }}
-                    </span>
-                </div>
-                <x-amount :value="$v" :currency="$c->code" class="text-[19px] lg:text-[21px] font-extrabold block mt-0.5" />
-            </button>
-        @endforeach
-        @if (! $used)
-            <div class="card p-4 col-span-full text-muted text-[14px]">{{ __('No transactions on this account yet.') }}</div>
+    {{-- Summary: every currency with its totals and balance, then the final balance of the account in dollars. A row filters the statement. --}}
+    <section class="card overflow-hidden print:hidden">
+        <div class="card-header py-3!">
+            <div><h2 class="card-title">{{ __('Balance summary') }}</h2><p class="card-subtitle">{{ __('Choose a currency to see only its statement.') }}</p></div>
+            @if ($currency)<button type="button" wire:click="$set('currency', null)" class="btn-ghost btn-sm">{!! icon('x', 'w-4 h-4') !!} {{ __('All currencies') }}</button>@endif
+        </div>
+        @if (! $summary)
+            <div class="p-4 text-muted text-[14px]">{{ __('No transactions on this account yet.') }}</div>
+        @else
+            <div class="overflow-x-auto">
+                <table class="t min-w-[560px]">
+                    <thead><tr>
+                        <th>{{ __('Currency') }}</th><th class="text-end text-credit!">{{ __('Total credit') }} ↑</th><th class="text-end text-debit!">{{ __('Total debit') }} ↓</th>
+                        <th class="text-end">{{ __('Balance') }}</th><th class="w-[90px]"></th><th class="text-end">{{ __('In dollars') }}</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach ($summary as $r)
+                            @php $sign = bccomp($r['balance'], '0', 4); $on = $r['currency']->id === $currency; @endphp
+                            <tr wire:click="$set('currency', {{ $on ? 'null' : $r['currency']->id }})" wire:key="sum-{{ $r['currency']->id }}" class="cursor-pointer {{ $on ? 'bg-brand-soft' : 'hover:bg-[#F8FAFB]' }}" tabindex="0" @keydown.enter="$el.click()"
+                                title="{{ $on ? __('All currencies') : __('Only :code', ['code' => $r['currency']->code]) }}">
+                                <td class="font-bold"><span class="inline-flex items-center gap-2"><span class="w-9 h-7 rounded-[7px] text-[11.5px] num flex items-center justify-center {{ $on ? 'bg-brand text-white' : 'bg-brand-soft text-brand' }}">{{ $r['currency']->code }}</span>{{ $r['currency']->name() }}</span></td>
+                                <td class="text-end num font-bold text-credit whitespace-nowrap">{{ money($r['credit']) }} <span class="text-[11px]">{{ $r['currency']->code }}</span></td>
+                                <td class="text-end num font-bold text-debit whitespace-nowrap">{{ money($r['debit']) }} <span class="text-[11px]">{{ $r['currency']->code }}</span></td>
+                                <td class="text-end"><x-amount :value="$r['balance']" :currency="$r['currency']->code" class="text-[15px] font-extrabold!" /></td>
+                                <td><span class="chip whitespace-nowrap {{ $sign > 0 ? 'bg-credit-soft text-credit-ink' : ($sign < 0 ? 'bg-debit-soft text-debit-ink' : 'bg-chip text-muted') }}">{{ $sign > 0 ? __('Credit') : ($sign < 0 ? __('Debit') : __('settled')) }}</span></td>
+                                <td class="text-end"><x-amount :value="$r['usd']" :arrow="false" class="text-[13px]" /></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    @php $usdSign = bccomp($usd, '0', 2); @endphp
+                    <tfoot><tr>
+                        <td colspan="4">{{ __('Final balance in dollars') }} <span class="font-semibold text-muted text-[12px]">· {{ __('Every balance valued at today\'s rate.') }}</span></td>
+                        <td><span class="chip whitespace-nowrap text-white {{ $usdSign > 0 ? 'bg-credit' : ($usdSign < 0 ? 'bg-debit' : 'bg-muted') }}">{{ $usdSign > 0 ? __('Credit') : ($usdSign < 0 ? __('Debit') : __('settled')) }}</span></td>
+                        <td class="text-end"><x-amount :value="$usd" currency="USD" class="text-[17px] font-extrabold!" /></td>
+                    </tr></tfoot>
+                </table>
+            </div>
         @endif
     </section>
 
     {{-- Tools --}}
     <section class="print:hidden space-y-2" x-data="{ dates: {{ $from || $to ? 'true' : 'false' }} }">
         <div class="flex gap-2 items-center">
+            {{-- the dialogs open on this page, for this account --}}
             @can('transactions.create')
-                <a href="{{ route('entries.create', ['account' => $account->id, 'side' => 'credit', 'c' => $currency]) }}" wire:navigate class="btn-credit btn-sm flex-1 sm:flex-none">{!! icon('up', 'w-4 h-4') !!} {{ __('Credit') }}</a>
-                <a href="{{ route('entries.create', ['account' => $account->id, 'side' => 'debit', 'c' => $currency]) }}" wire:navigate class="btn-debit btn-sm flex-1 sm:flex-none">{!! icon('down', 'w-4 h-4') !!} {{ __('Debit') }}</a>
+                <button type="button" @click="$dispatch('open-entry', { kind: 'credit', currency: {{ $currency ?: 'null' }} })" class="btn-credit btn-sm flex-1 sm:flex-none">{!! icon('up', 'w-4 h-4') !!} {{ __('Credit') }}</button>
+                <button type="button" @click="$dispatch('open-entry', { kind: 'debit', currency: {{ $currency ?: 'null' }} })" class="btn-debit btn-sm flex-1 sm:flex-none">{!! icon('down', 'w-4 h-4') !!} {{ __('Debit') }}</button>
+                <button type="button" @click="$dispatch('open-entry', { kind: 'transfer', currency: {{ $currency ?: 'null' }} })" class="btn-brand btn-sm flex-1 sm:flex-none">{!! icon('transfer', 'w-4 h-4') !!} <span class="max-sm:hidden">{{ __('Transfer') }}</span></button>
+            @endcan
+            @can('exchanges.create')
+                @unless ($account->is_system)
+                    <button type="button" @click="$dispatch('open-account-exchange', { currency: {{ $currency ?: 'null' }} })" class="btn-accent btn-sm flex-1 sm:flex-none">{!! icon('exchange', 'w-4 h-4') !!} <span class="max-sm:hidden">{{ __('Exchange') }}</span></button>
+                @endunless
             @endcan
             <span class="flex-1 hidden sm:block"></span>
             @if ($wa)
@@ -68,7 +94,7 @@
         <div class="text-end text-[12.5px]">
             <div class="font-extrabold text-[15px]">{{ __('Account statement') }}</div>
             <div>{{ $account->name }} (#{{ $account->number }})</div>
-            <div>{{ $cur?->name() }} · <span class="num">{{ now()->cal(true) }}</span></div>
+            <div>{{ $cur?->name() ?? __('All currencies') }} · <span class="num">{{ now()->cal(true) }}</span></div>
         </div>
     </div>
 
@@ -79,7 +105,7 @@
                 <div class="card overflow-hidden">
                     <div class="flex items-center justify-between px-4 py-2 bg-[#F6F9FA] border-b border-divider text-[12.5px]">
                         <span class="font-bold">{{ \Illuminate\Support\Carbon::parse($day)->isToday() ? __('Today') : (\Illuminate\Support\Carbon::parse($day)->isYesterday() ? __('Yesterday') : cal_date($day)) }}</span>
-                        <span class="text-muted">{{ __('Balance') }}: <x-amount :value="$dayLines->first()->balance" :arrow="false" class="text-[12.5px]" /></span>
+                        @if ($currency)<span class="text-muted">{{ __('Balance') }}: <x-amount :value="$dayLines->first()->balance" :arrow="false" :currency="$cur?->code" class="text-[12.5px]" /></span>@endif
                     </div>
                     @foreach ($dayLines as $l)
                         @php $credit = bccomp((string) $l->credit, '0', 4) > 0; @endphp
@@ -100,8 +126,9 @@
                                 </div>
                             </div>
                             <div class="text-end shrink-0">
-                                <div class="num font-extrabold text-[14px] {{ $credit ? 'text-credit' : 'text-debit' }}">{{ $credit ? '+' : '−' }}{{ money($credit ? $l->credit : $l->debit) }}</div>
-                                <div class="num text-[11.5px] text-muted">{{ money($l->balance) }}</div>
+                                @php $code = $currencies[$l->currency_id]->code ?? ''; @endphp
+                                <div class="num font-extrabold text-[14px] {{ $credit ? 'text-credit' : 'text-debit' }}">{{ $credit ? '+' : '−' }}{{ money($credit ? $l->credit : $l->debit) }} <span class="text-[11px]">{{ $code }}</span></div>
+                                <div class="text-[11.5px]"><span class="text-muted">{{ __('Balance') }}</span> <x-amount :value="$l->balance" :arrow="false" :currency="$code" class="text-[11.5px]" /></div>
                             </div>
                         </div>
                     @endforeach
@@ -132,9 +159,10 @@
                             <div class="font-semibold">{{ $l->description ?: __('tx.'.$l->type) }}</div>
                             <div class="text-[12px] text-muted">{{ __('tx.'.$l->type) }}@if ($creators[$l->transaction_id] ?? null) · {{ $creators[$l->transaction_id] }}@endif</div>
                         </td>
-                        <td class="text-end num font-bold text-credit">{{ bccomp((string) $l->credit, '0', 4) > 0 ? money($l->credit) : '' }}</td>
-                        <td class="text-end num font-bold text-debit">{{ bccomp((string) $l->debit, '0', 4) > 0 ? money($l->debit) : '' }}</td>
-                        <td class="text-end"><x-amount :value="$l->balance" :arrow="false" /></td>
+                        @php $code = $currencies[$l->currency_id]->code ?? ''; @endphp
+                        <td class="text-end num font-bold text-credit whitespace-nowrap">@if (bccomp((string) $l->credit, '0', 4) > 0){{ money($l->credit) }} <span class="text-[11px]">{{ $code }}</span>@endif</td>
+                        <td class="text-end num font-bold text-debit whitespace-nowrap">@if (bccomp((string) $l->debit, '0', 4) > 0){{ money($l->debit) }} <span class="text-[11px]">{{ $code }}</span>@endif</td>
+                        <td class="text-end"><x-amount :value="$l->balance" :arrow="false" :currency="$code" /></td>
                         <td class="print:hidden">
                             <div class="flex gap-0.5 justify-end">
                                 @if ($wa)<a href="{{ route('tx.whatsapp', $l->transaction_id) }}" target="_blank" rel="noopener" class="act-btn w-8 h-8 text-credit hover:bg-credit-soft" title="{{ __('Send on WhatsApp') }}" aria-label="{{ __('Send on WhatsApp') }} #{{ $l->number }}">{!! icon('whatsapp', 'w-4 h-4') !!}</a>@endif
@@ -151,13 +179,17 @@
                 @endforeach
                 </tbody>
                 <tfoot>
-                <tr>
-                    <td colspan="3">{{ $from ? __('Opening balance').': '.money($statement['opening']) : __('Closing balance') }}</td>
-                    <td class="text-end num text-credit">{{ money(collect($statement['lines'])->reduce(fn ($c, $l) => bcadd($c, (string) $l->credit, 4), '0')) }}</td>
-                    <td class="text-end num text-debit">{{ money(collect($statement['lines'])->reduce(fn ($c, $l) => bcadd($c, (string) $l->debit, 4), '0')) }}</td>
-                    <td class="text-end"><x-amount :value="$statement['closing']" :currency="$cur?->code" /></td>
-                    <td class="print:hidden"></td>
-                </tr>
+                {{-- one line of totals per currency: what came in, what went out, and where it stands --}}
+                @foreach ($statement['currencies'] as $cid => $t)
+                    @php $code = $currencies[$cid]->code ?? ''; @endphp
+                    <tr>
+                        <td colspan="3">{{ $loop->first ? __('Total') : '' }} <span class="num">{{ $code }}</span>@if ($from) <span class="font-semibold text-muted text-[12px]">· {{ __('Opening balance') }}: <span class="num">{{ money(ltrim($t['opening'], '-')) }} {{ $code }}</span></span>@endif</td>
+                        <td class="text-end num text-credit whitespace-nowrap">{{ money($t['credit']) }} <span class="text-[11px]">{{ $code }}</span></td>
+                        <td class="text-end num text-debit whitespace-nowrap">{{ money($t['debit']) }} <span class="text-[11px]">{{ $code }}</span></td>
+                        <td class="text-end"><x-amount :value="$t['closing']" :currency="$code" /></td>
+                        <td class="print:hidden"></td>
+                    </tr>
+                @endforeach
                 </tfoot>
             </table>
         </section>
@@ -188,7 +220,7 @@
                                 <div class="text-[13.5px] font-semibold line-through text-muted">{{ $v->description ?: __('tx.'.$v->type) }}</div>
                                 <div class="text-[11.5px] text-muted num">#{{ $v->number }} · {{ substr($v->posted_at, 0, 16) }}@if ($v->void_reason) · {{ $v->void_reason }}@endif</div>
                             </div>
-                            <span class="num font-bold {{ $credit ? 'text-credit' : 'text-debit' }} opacity-70">{{ $credit ? '+' : '−' }}{{ money($credit ? $v->credit : $v->debit) }}</span>
+                            <span class="num font-bold {{ $credit ? 'text-credit' : 'text-debit' }} opacity-70">{{ $credit ? '+' : '−' }}{{ money($credit ? $v->credit : $v->debit) }} <span class="text-[11px]">{{ $currencies[$v->currency_id]->code ?? '' }}</span></span>
                             @if ($canVoid && ! str_starts_with((string) $v->void_reason, 'edited'))
                                 <button type="button" wire:click="restore({{ $v->transaction_id }})" wire:confirm="{{ __('Restore this transaction?') }}" class="btn-ghost btn-sm h-8">{!! icon('undo', 'w-4 h-4') !!} {{ __('Restore') }}</button>
                             @endif
@@ -199,6 +231,15 @@
                 </div>
             @endif
         </section>
+    @endcan
+
+    @can('transactions.create')
+        <livewire:tenant.entries.form :fixed-account="$account->id" :key="'entry-'.$account->id" />
+    @endcan
+    @can('exchanges.create')
+        @unless ($account->is_system)
+            <livewire:tenant.accounts.exchange-form :account="$account" :key="'exchange-'.$account->id" />
+        @endunless
     @endcan
 
     {{-- Delete confirmation --}}

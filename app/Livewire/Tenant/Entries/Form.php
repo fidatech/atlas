@@ -44,17 +44,21 @@ class Form extends Component
     /** @var array<int,string> balances of the chosen account, per currency */
     public array $balances = [];
 
-    public function mount(): void
+    /** On an account's own page the form is tied to that account. */
+    public ?int $fixedAccount = null;
+
+    public function mount(?int $fixedAccount = null): void
     {
+        $this->fixedAccount = $fixedAccount;
         $this->side = request('side') === 'debit' ? 'debit' : 'credit';
         $this->mode = request('mode') === 'transfer' ? 'transfer' : 'entry';
-        $this->accountId = request()->integer('account') ?: null;
+        $this->accountId = $fixedAccount ?: (request()->integer('account') ?: null);
         $this->currencyId = request()->integer('c') ?: Lookups::currencies()->first()?->id;
         $this->date = now()->format('Y-m-d\TH:i');
         // links such as /entry?side=debit&account=5 open the form straight away
-        $this->open = request()->hasAny(['side', 'account']) || request('mode') === 'transfer';
+        $this->open = ! $fixedAccount && (request()->hasAny(['side', 'account']) || request('mode') === 'transfer');
 
-        if ($id = request()->integer('edit')) {
+        if (! $fixedAccount && ($id = request()->integer('edit'))) {
             abort_unless(auth()->user()->can('transactions.edit'), 403);
             $tx = Transaction::query()->with('lines.account')->findOrFail($id);
             abort_unless($tx->status === Transaction::POSTED && in_array($tx->type, ['deposit', 'withdrawal'], true) && $tx->lines->count() === 2, 422);
@@ -91,6 +95,8 @@ class Form extends Component
         $this->mode = $this->mode === 'transfer' ? 'transfer' : 'entry';
         $this->side = $this->side === 'debit' ? 'debit' : 'credit';
         $amount = parse_amount($this->amount);
+        // the browser may already have closed the dialog (it does for a complete entry): anything wrong opens it again
+        $this->open = true;
         $this->validate([
             'accountId' => ['required', 'exists:accounts,id'],
             'toAccountId' => [$this->mode === 'transfer' ? 'required' : 'nullable', 'exists:accounts,id', 'different:accountId'],
@@ -132,6 +138,9 @@ class Form extends Component
         }
 
         $this->reset('amount', 'description');
+        if ($this->fixedAccount) {
+            $this->accountId = $this->fixedAccount;
+        }
         $this->date = now()->format('Y-m-d\TH:i');
         $this->open = $again;
         $this->loadBalances();

@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Tenant\Accounts\ExchangeForm;
 use App\Livewire\Tenant\Accounts\Form;
+use App\Livewire\Tenant\Accounts\Show;
 use App\Livewire\Tenant\Dashboard;
 use App\Livewire\Tenant\Entries\Create;
 use App\Livewire\Tenant\Entries\Multi;
@@ -23,6 +25,7 @@ use App\Models\Subscription;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Ledger\Posting;
+use App\Services\Ledger\Statement;
 use App\Support\Cal;
 use App\Support\Countries;
 use App\Support\Lookups;
@@ -414,6 +417,71 @@ class TenantPagesTest extends TestCase
         $this->get($this->base.'/reports/closing-balances')->assertOk()->assertSee('USD');
         $this->assertStringStartsWith('%PDF', $this->get($this->base.'/export/closing-balances.pdf')->assertOk()->getContent());
         $this->assertStringStartsWith('PK', $this->get($this->base.'/export/closing-balances.xlsx')->assertOk()->streamedContent());
+    }
+
+    public function test_statement_lists_every_currency_with_its_own_running_balance(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $usd = Currency::where('code', 'USD')->first();
+            $afn = Currency::where('code', 'AFN')->first();
+            $afn->update(['rate_to_usd' => '70']);
+            $n = Account::create(['number' => 3, 'type' => 'customer', 'name' => 'Nasir']);
+            $p = app(Posting::class);
+            $at = now()->subHours(5);
+            $p->entry($n, $afn, '100', 'credit', true, 'r1', $at->copy()->addMinutes(1));
+            $p->entry($n, $usd, '50', 'credit', true, 'r2', $at->copy()->addMinutes(2));
+            $p->entry($n, $afn, '300', 'credit', true, 'r3', $at->copy()->addMinutes(3));
+            $p->entry($n, $usd, '20', 'debit', true, 'r4', $at->copy()->addMinutes(4));
+
+            // all currencies: each line carries the balance of its own currency
+            $all = app(Statement::class)->for($n, null);
+            $this->assertSame([['r1', '100.0000'], ['r2', '50.0000'], ['r3', '400.0000'], ['r4', '30.0000']], array_map(fn ($l) => [$l->description, $l->balance], $all['lines']));
+            $this->assertSame(['400.0000', '30.0000'], [$all['currencies'][$afn->id]['closing'], $all['currencies'][$usd->id]['closing']]);
+            // one currency: only its lines
+            $one = app(Statement::class)->for($n, $usd->id);
+            $this->assertSame(['r2', 'r4'], array_map(fn ($l) => $l->description, $one['lines']));
+            $this->assertSame('30.0000', $one['closing']);
+            // an opening balance per currency when the period starts later
+            $late = app(Statement::class)->for($n, null, $at->copy()->addMinutes(3)->subSeconds(10)->toDateTimeString());
+            $this->assertSame(['100.0000', '50.0000'], [$late['currencies'][$afn->id]['opening'], $late['currencies'][$usd->id]['opening']]);
+
+            // the page: summary with the final balance in dollars (400 AFN at 70 + 30 USD), and the filter
+            Livewire::test(Show::class, ['account' => $n])
+                ->assertSet('currency', null)->assertSee(['r1', 'r2', 'r3', 'r4'])->assertSee(__('Final balance in dollars'))
+                ->assertViewHas('usd', fn ($v) => bccomp($v, '35.7142', 4) === 0)
+                ->assertSee('open-account-exchange', false)->assertDontSee('/entry?account=', false)
+                ->set('currency', $usd->id)->assertSee('r2')->assertDontSee('r1')->assertDontSee('r3');
+
+            // the dialogs of the page: an entry tied to this account, and an exchange inside it
+            Livewire::test(\App\Livewire\Tenant\Entries\Form::class, ['fixedAccount' => $n->id])
+                ->assertSet('accountId', $n->id)->assertSet('open', false)
+                ->set('side', 'credit')->set('currencyId', $usd->id)->set('amount', '10')->call('save')
+                ->assertHasNoErrors()->assertSet('accountId', $n->id)->assertSet('open', false)->assertDispatched('entry-saved');
+            Livewire::test(ExchangeForm::class, ['account' => $n])
+                ->set('fromId', $usd->id)->set('toId', $afn->id)->set('fromAmount', '10')->set('toAmount', '')->call('save')->assertHasErrors('fromAmount')
+                ->set('toAmount', '700')->set('rate', '70')->call('save')->assertHasNoErrors()->assertSet('open', false)->assertDispatched('entry-saved');
+            $b = Lookups::balances($n->fresh());
+            $this->assertSame(['30.0000', '1100.0000'], [$b[$usd->id], $b[$afn->id]], '30 + 10 credited − 10 exchanged; 400 + 700 received');
+        });
+
+        $this->as('owner@test.af');
+        [$id, $usdId] = $this->client->run(fn () => [Account::where('number', 3)->value('id'), Currency::where('code', 'USD')->value('id')]);
+        foreach (["/export/statement/{$id}.pdf", "/export/statement/{$id}.pdf?c={$usdId}"] as $path) {
+            $this->assertStringStartsWith('%PDF', $this->get($this->base.$path)->assertOk()->getContent());
+        }
+        $xlsx = $this->get($this->base."/export/statement/{$id}.xlsx")->assertOk()->streamedContent();
+        $file = tempnam(sys_get_temp_dir(), 'x');
+        file_put_contents($file, $xlsx);
+        $zip = new \ZipArchive;
+        $zip->open($file);
+        $styles = $zip->getFromName('xl/styles.xml');
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml').$zip->getFromName('xl/sharedStrings.xml');
+        $zip->close();
+        unlink($file);
+        $this->assertStringContainsString('AFN', $styles, 'amounts carry their currency in the number format');
+        $this->assertStringContainsString('r3', $sheet);
+        $this->assertStringContainsString(__('Final balance in dollars'), $sheet);
     }
 
     public function test_pdf_and_excel_files_slip_and_whatsapp(): void

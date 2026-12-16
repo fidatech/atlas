@@ -7,25 +7,28 @@
         open: $wire.entangle('open'), side: $wire.entangle('side'), mode: $wire.entangle('mode'),
         currency: $wire.entangle('currencyId'), amount: $wire.entangle('amount'), cash: $wire.entangle('cash'),
         account: $wire.entangle('accountId').live, to: $wire.entangle('toAccountId'), balances: $wire.entangle('balances'),
-        editing: @js((bool) $editId), codes: @js($codes),
+        editing: @js((bool) $editId), fixed: @js($fixedAccount), codes: @js($codes),
         get tone() { return this.mode === 'transfer' ? 'brand' : this.side },
         get code() { return this.codes[this.currency] ?? '' },
         num(v) { return parseFloat(String(v ?? '').replace(/,/g, '')) || 0 },
         get now() { return this.num(this.balances[this.currency]) },
         get after() { const a = this.num(this.amount); return this.now + (this.mode === 'transfer' || this.side === 'debit' ? -a : a) },
         fmt(v) { return Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) },
-        show(kind) {
+        show(kind, currency) {
             if (this.editing) { window.location = '{{ $newUrl }}?' + (kind === 'transfer' ? 'mode=transfer' : 'side=' + kind); return }
             this.mode = kind === 'transfer' ? 'transfer' : 'entry'; this.side = kind === 'debit' ? 'debit' : 'credit';
-            this.amount = ''; this.account = null; this.to = null; this.cash = true; $wire.description = '';
+            this.amount = ''; this.to = null; this.cash = true; $wire.description = '';
+            if (this.fixed) this.account = this.fixed; else this.account = null;
+            if (currency) this.currency = Number(currency);
             this.open = true;
-            this.$nextTick(() => this.$root.querySelector('input[type=search]')?.focus());
+            this.$nextTick(() => (this.fixed && this.mode !== 'transfer' ? document.getElementById('amount') : this.$root.querySelector('input[type=search]'))?.focus());
         },
      }"
-     @open-entry.window="show($event.detail.kind)" @keydown.escape.window="open = false">
+     @open-entry.window="show($event.detail.kind, $event.detail.currency)" @keydown.escape.window="open = false">
     <div x-cloak x-show="open" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="entry-title">
         <div class="absolute inset-0 bg-ink/50" @click="open = false"></div>
-        <form wire:submit="save" class="relative w-full sm:max-w-[560px] max-h-[94dvh] flex flex-col bg-white rounded-t-[18px] sm:rounded-[16px] shadow-[0_20px_50px_rgba(18,28,45,.28)] overflow-hidden">
+        {{-- a complete entry closes at once and is saved behind; if the server refuses it, the dialog comes back with the reason --}}
+        <form wire:submit="save" @submit="if (!editing && account && num(amount) > 0 && (mode !== 'transfer' || to)) { open = false; $dispatch('toast', { message: @js(__('Saving…')) }) }" class="relative w-full sm:max-w-[560px] max-h-[94dvh] flex flex-col bg-white rounded-t-[18px] sm:rounded-[16px] shadow-[0_20px_50px_rgba(18,28,45,.28)] overflow-hidden">
             <div class="bg-gradient-to-br text-white px-5 py-4 flex items-center gap-3.5 relative overflow-hidden"
                  :class="{ 'from-[#126A33] to-[#1E9A4E]': tone === 'credit', 'from-[#B91C1C] to-[#EF4444]': tone === 'debit', 'from-[#0B3D4C] to-[#16657C]': tone === 'brand' }">
                 <svg class="absolute -top-10 -end-8 w-36 h-36 opacity-[.14]" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#fff" stroke-width="14"/></svg>
@@ -59,7 +62,14 @@
                 <div class="grid sm:grid-cols-2 gap-4">
                     <div :class="mode === 'transfer' ? '' : 'sm:col-span-2'">
                         <span class="field-label"><span x-show="mode !== 'transfer'">{{ __('Account') }}</span><span x-cloak x-show="mode === 'transfer'">{{ __('From account (debit)') }}</span></span>
-                        <div wire:ignore><x-account-picker x-model="account" :selected="$account" /></div>
+                        @if ($fixedAccount && $account)
+                            {{-- on the account's own page the account is not a choice --}}
+                            <div class="flex items-center gap-2 h-[40px] max-lg:h-[46px] px-3.5 rounded-[9px] max-lg:rounded-[13px] border border-[#D5DEE3] bg-[#F8FAFB]">
+                                {!! icon('users', 'w-[18px] h-[18px] text-muted') !!}<span class="flex-1 font-bold text-[13.5px] truncate">{{ $account->name }} · <span class="num">#{{ $account->number }}</span></span>
+                            </div>
+                        @else
+                            <div wire:ignore><x-account-picker x-model="account" :selected="$account" /></div>
+                        @endif
                         @error('accountId')<p class="error" role="alert">{{ $message }}</p>@enderror
                     </div>
                     <div x-cloak x-show="mode === 'transfer'">

@@ -82,6 +82,7 @@ class Expenses extends Component
     {
         abort_unless(auth()->user()->can('expenses.create'), 403);
         $amount = parse_amount($this->amount);
+        $this->showForm = true;    // the browser closes a complete form at once; anything wrong opens it again
         $this->validate([
             'expenseAccountId' => 'required|exists:accounts,id', 'currencyId' => 'required|exists:currencies,id', 'description' => 'required|string|max:500',
             'date' => ['required', 'date', 'before_or_equal:'.now()->addDay()->toDateString()],
