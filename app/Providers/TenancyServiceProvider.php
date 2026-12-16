@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Tenancy\Cpanel;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -53,7 +54,15 @@ class TenancyServiceProvider extends ServiceProvider
 
             // Domain events
             Events\CreatingDomain::class => [],
-            Events\DomainCreated::class => [],
+            Events\DomainCreated::class => [
+                // On cPanel a client's address is a subdomain of the account, with its own certificate.
+                function (Events\DomainCreated $event) {
+                    $cpanel = app(Cpanel::class);
+                    if ($cpanel->enabled()) {
+                        $cpanel->addSubdomain($event->domain->domain);
+                    }
+                },
+            ],
             Events\SavingDomain::class => [],
             Events\DomainSaved::class => [],
             Events\UpdatingDomain::class => [],

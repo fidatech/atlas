@@ -2,6 +2,7 @@
 
 namespace App\Services\LegacyImport;
 
+use App\Tenancy\Databases;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -28,11 +29,9 @@ class SqlDumpLoader
         try {
             $this->connection()->getPdo();
         } catch (\Throwable $e) {
-            // The database may not exist yet: connect without it and create it.
-            $tmp = 'legacy_bootstrap';
-            config(["database.connections.$tmp" => array_merge($config, ['database' => null])]);
-            DB::connection($tmp)->statement("CREATE DATABASE IF NOT EXISTS `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-            DB::purge($tmp);
+            // The database may not exist yet: create it (through cPanel on cPanel hosting).
+            DB::purge($this->connection);
+            app(Databases::class)->create($name);
             DB::purge($this->connection);
         }
 

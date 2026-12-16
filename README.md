@@ -30,6 +30,20 @@ Run these on the server as well:
 - **gzip or brotli** on HTML, CSS and JS (nginx `gzip on;` / Apache `mod_deflate`). Pages are 30–40 KB raw, about 6 KB compressed.
 - **Upload size**: `upload_max_filesize` and `post_max_size` above the largest dump (Kochai is 70 MB).
 
+## Deploying to fidaerp.com (cPanel)
+
+`.github/workflows/deploy.yml` runs when `.github/deploy-fidaerp` changes on `main`. Its first line:
+
+| Line | What happens |
+| --- | --- |
+| `check` | Lists the account (domains, databases, folders, PHP, DNS). Changes nothing |
+| `clean fidaerp.com` | Backs up to `~/backup-before-atlas-<date>` (files, every database, cron), then removes the old website files and folders, databases and their users, subdomains and cron jobs. Mail, certificates and SSH keys stay. Only the domain's own folder when fidaerp.com is not the account's main domain |
+| `deploy` | Builds on GitHub, sends one archive, installs in `~/atlas`, points the domain's folder at `~/atlas/public`, creates the databases through the cPanel API the first time, migrates, adds the cron line (scheduler and import worker) |
+
+Secrets: `FIDAERP_SSH_HOST`, `FIDAERP_SSH_USER`, `FIDAERP_SSH_KEY` (optional `FIDAERP_SSH_PORT`, `FIDAERP_SSH_KNOWN_HOSTS`).
+On cPanel, client databases and `<client>.fidaerp.com` subdomains are created through the cPanel API (`app/Tenancy`).
+The first deploy writes the control panel login to `~/atlas-admin-login.txt` on the server and creates `demo.fidaerp.com`.
+
 ## The app
 
 | Where | Who | What |

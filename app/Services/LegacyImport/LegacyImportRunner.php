@@ -4,6 +4,7 @@ namespace App\Services\LegacyImport;
 
 use App\Models\Tenant;
 use App\Models\TenantImport;
+use App\Tenancy\Databases;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -77,8 +78,9 @@ class LegacyImportRunner
             $live = $tenant->database()->getName();
             $work = $live.'_import';
             $central = DB::connection(config('tenancy.database.central_connection'));
-            $central->statement("DROP DATABASE IF EXISTS `{$work}`");
-            $central->statement("CREATE DATABASE `{$work}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+            $databases = app(Databases::class);
+            $databases->drop($work);
+            $databases->create($work);
 
             try {
                 tenancy()->initialize($tenant);
@@ -90,7 +92,7 @@ class LegacyImportRunner
             } catch (Throwable $e) {
                 tenancy()->end();
                 DB::purge('tenant');
-                $central->statement("DROP DATABASE IF EXISTS `{$work}`");
+                $databases->drop($work);
                 throw $e;
             }
             tenancy()->end();
@@ -118,8 +120,11 @@ class LegacyImportRunner
         $backup = $live.'_before_'.now()->format('Ymd_His');
         $tables = fn (string $schema) => array_map(fn ($r) => $r->t, $db->select('SELECT table_name AS t FROM information_schema.tables WHERE table_schema = ?', [$schema]));
 
-        $db->statement("CREATE DATABASE IF NOT EXISTS `{$live}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-        $db->statement("CREATE DATABASE `{$backup}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        $databases = app(Databases::class);
+        if (! $databases->exists($live)) {
+            $databases->create($live);
+        }
+        $databases->create($backup);
         $pairs = [];
         foreach ($tables($live) as $t) {
             $pairs[] = "`{$live}`.`{$t}` TO `{$backup}`.`{$t}`";
@@ -133,7 +138,7 @@ class LegacyImportRunner
         } finally {
             $db->statement('SET FOREIGN_KEY_CHECKS=1');
         }
-        $db->statement("DROP DATABASE IF EXISTS `{$work}`");
+        $databases->drop($work);
 
         return $backup;
     }
