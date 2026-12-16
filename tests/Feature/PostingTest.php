@@ -121,6 +121,8 @@ class PostingTest extends TestCase
         $this->assertSame('1010.0000', $this->cash($this->usd));
         $this->assertSame('1000.0000', $this->bal($this->saraf, $this->usd), 'we owe the partner who pays it out');
         $this->assertSame('10.0000', $this->bal(Account::system(Account::COMMISSION_INCOME), $this->usd));
+        $this->assertSame('paid', $h->status, 'an outgoing hawala is approved as it is saved');
+        $this->assertNotNull($h->paid_at);
 
         $this->posting->cancelHawala($h);
         $this->assertSame('cancelled', $h->fresh()->status);

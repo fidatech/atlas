@@ -99,7 +99,7 @@
         @endif
     </section>
 
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-5 items-start [&>*]:min-w-0" wire:loading.class="opacity-60">
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-5 items-stretch [&>*]:min-w-0 [&>section]:flex [&>section]:flex-col [&>section>.card-body]:flex-1" wire:loading.class="opacity-60">
         {{-- Credit and debit, day by day --}}
         <section class="card xl:col-span-2">
             <div class="card-header flex-wrap gap-y-2">
@@ -109,9 +109,9 @@
                     <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-debit"></span>{{ __('Debit') }} <b class="num">{{ money($totalDr, 0) }}</b></span>
                 </div>
             </div>
-            <div class="card-body" role="img" aria-label="{{ __('Credit and debit, day by day') }}: {{ __('Credit') }} {{ money($totalCr, 0) }}, {{ __('Debit') }} {{ money($totalDr, 0) }} {{ $cur?->code }}">
+            <div class="card-body flex flex-col" role="img" aria-label="{{ __('Credit and debit, day by day') }}: {{ __('Credit') }} {{ money($totalCr, 0) }}, {{ __('Debit') }} {{ money($totalDr, 0) }} {{ $cur?->code }}">
                 @if ($totalCr + $totalDr > 0)
-                    <div class="relative h-[210px]" dir="ltr">
+                    <div class="relative flex-1 min-h-[210px]" dir="ltr">
                         @foreach ([1, .5] as $g)
                             <div class="absolute inset-x-0 border-t border-dashed border-line" style="top: {{ (1 - $g) * 100 }}%"><span class="absolute -top-2 start-0 bg-white pe-1 text-[10.5px] text-muted num">{{ $compact($maxFlow * $g) }}</span></div>
                         @endforeach
@@ -139,7 +139,7 @@
             <div class="card-body">
                 @if ($cash->isNotEmpty() && (float) $cashUsd > 0)
                     @php $circ = 2 * M_PI * 42; $offset = 0; @endphp
-                    <div class="flex items-center gap-5 flex-wrap justify-center">
+                    <div class="flex items-center gap-5 flex-wrap justify-center h-full">
                         <svg viewBox="0 0 100 100" class="w-[132px] h-[132px] -rotate-90 shrink-0" role="img" aria-label="{{ __('Cash by currency') }}">
                             <circle cx="50" cy="50" r="42" fill="none" stroke="#EAF0F2" stroke-width="13"/>
                             @foreach ($cash as $i => $c)
@@ -175,10 +175,10 @@
                     <div><h2 class="card-title">{{ __('Exchange profit, day by day') }}</h2><p class="card-subtitle">{{ __('US dollars') }}</p></div>
                     <span class="num font-extrabold text-[17px] {{ array_sum($pv) >= 0 ? 'text-credit' : 'text-debit' }}">${{ money(array_sum($pv), 0) }}</span>
                 </div>
-                <div class="card-body">
+                <div class="card-body flex flex-col">
                     @if (array_filter($pv))
-                        <div dir="ltr">
-                            <svg viewBox="-4 -8 {{ $W + 8 }} {{ $H + 16 }}" preserveAspectRatio="none" class="w-full h-[180px] overflow-visible" role="img" aria-label="{{ __('Exchange profit, day by day') }}: ${{ money(array_sum($pv), 0) }}">
+                        <div dir="ltr" class="flex-1 flex flex-col">
+                            <svg viewBox="-4 -8 {{ $W + 8 }} {{ $H + 16 }}" preserveAspectRatio="none" class="w-full h-0 grow min-h-[180px] overflow-visible" role="img" aria-label="{{ __('Exchange profit, day by day') }}: ${{ money(array_sum($pv), 0) }}">
                                 <line x1="0" x2="{{ $W }}" y1="{{ $zero }}" y2="{{ $zero }}" stroke="#DCE4E8" stroke-width="1" vector-effect="non-scaling-stroke"/>
                                 @if ($n > 1)
                                     <polygon points="0,{{ $zero }} {{ $line }} {{ $W }},{{ $zero }}" fill="#E8A33D" opacity=".16"/>
@@ -227,11 +227,11 @@
             @can('hawalas.view')
                 <section class="card overflow-hidden">
                     <div class="card-header py-3!"><h2 class="card-title">{{ __('Hawalas waiting') }}</h2></div>
-                    <a href="{{ route('hawalas.index', ['tab' => 'in']) }}" wire:navigate class="row-link">
+                    <a href="{{ route('hawalas.index', ['tab' => 'pending']) }}" wire:navigate class="row-link">
                         <x-tone-icon icon="down" tone="accent" size="w-9 h-9" /><span class="flex-1 font-bold text-[13.5px]">{{ __('Incoming, to pay') }}</span>
                         <span class="num font-extrabold text-[17px] {{ $pendingIn ? 'text-accent-ink' : 'text-muted' }}">{{ $pendingIn }}</span>
                     </a>
-                    <a href="{{ route('hawalas.index', ['tab' => 'out']) }}" wire:navigate class="row-link">
+                    <a href="{{ route('hawalas.index', ['tab' => 'pending']) }}" wire:navigate class="row-link">
                         <x-tone-icon icon="up" tone="brand" size="w-9 h-9" /><span class="flex-1 font-bold text-[13.5px]">{{ __('Outgoing, not confirmed') }}</span>
                         <span class="num font-extrabold text-[17px] text-muted">{{ $pendingOut }}</span>
                     </a>

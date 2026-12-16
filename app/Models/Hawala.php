@@ -31,6 +31,11 @@ class Hawala extends Model
         return $this->belongsTo(Currency::class);
     }
 
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function transactions(): MorphMany
     {
         return $this->morphMany(Transaction::class, 'reference');

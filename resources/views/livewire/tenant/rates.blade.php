@@ -16,37 +16,55 @@
                         <x-tone-icon icon="trend" tone="accent" size="w-10 h-10" />
                         <div class="flex-1 min-w-0">
                             <h2 id="rates-title" class="font-extrabold text-[16px]">{{ __('Today\'s rates') }}</h2>
-                            <p class="text-[12.5px] text-muted">{{ now()->translatedFormat('l') }} · {{ \App\Support\Cal::long(now()) }} · {{ __('units for 1 :code', ['code' => $base?->code ?? 'USD']) }}</p>
+                            <p class="text-[12.5px] text-muted">{{ now()->translatedFormat('l') }} · {{ \App\Support\Cal::long(now()) }} · {{ __('Type a new rate only where the price changed.') }}</p>
                         </div>
                         <button type="button" class="icon-btn w-9 h-9" wire:click="$set('open', false)" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
                     </div>
 
                     <div class="overflow-y-auto">
                         @forelse ($rows as $row)
-                            @php $c = $row['currency']; @endphp
-                            <div class="flex items-center gap-3 px-5 py-2.5 border-b border-divider" wire:key="rate-{{ $c->id }}">
-                                <span class="w-11 h-11 rounded-[12px] bg-brand-soft text-brand font-extrabold text-[12.5px] num flex items-center justify-center shrink-0">{{ $c->code }}</span>
-                                <label for="rate-{{ $c->id }}" class="flex-1 min-w-0">
-                                    <span class="block font-bold text-[14px] truncate">{{ $c->name() }}</span>
-                                    <span class="flex items-center gap-1.5 text-[11.5px] text-muted">
-                                        @if ($row['today'])
-                                            <span class="chip bg-credit/10 text-credit h-5 text-[11px]">{{ __('Updated today') }}</span>
-                                        @elseif ($row['last'])
-                                            <span class="num" dir="ltr">{{ $row['last']->effective_at->cal() }}</span>
-                                        @endif
-                                        @if ($row['prev'])
-                                            <span class="num {{ $row['move'] > 0 ? 'text-debit' : 'text-credit' }}" dir="ltr">{{ $row['move'] > 0 ? '▲' : '▼' }} {{ \App\Livewire\Tenant\Rates::plain($row['prev']) }}</span>
-                                        @endif
-                                    </span>
-                                </label>
-                                <div class="w-[132px] shrink-0">
+                            @php $c = $row['currency']; $now = \App\Livewire\Tenant\Rates::plain((string) $c->rate_to_usd); $bc = $base?->code ?? 'USD';
+                                 $step = (float) $now >= 100 ? 0.5 : ((float) $now >= 10 ? 0.05 : 0.005); @endphp
+                            <div class="px-5 py-3 border-b border-divider" wire:key="rate-{{ $c->id }}"
+                                 x-data="{ v: $wire.entangle('rates.{{ $c->id }}'), now: {{ (float) $now }}, step: {{ $step }},
+                                     get n() { const x = parseFloat(String(this.v ?? '').replace(/,/g, '')); return x > 0 ? x : null; },
+                                     bump(d) { const dec = this.step < 0.01 ? 3 : (this.step < 0.1 ? 2 : 1); this.v = String(+(((this.n ?? this.now) + d * this.step).toFixed(dec))); },
+                                     get pct() { return this.n ? ((this.n - this.now) / this.now * 100) : 0; } }">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-11 h-11 rounded-[12px] bg-brand-soft text-brand font-extrabold text-[12.5px] num flex items-center justify-center shrink-0">{{ $c->code }}</span>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="font-bold text-[14px] truncate">{{ $c->name() }}
+                                            @if ($row['today'])<span class="chip bg-credit/10 text-credit h-5 text-[11px] ms-1">{{ __('Updated today') }}</span>@endif
+                                        </div>
+                                        {{-- the rate in words: 1 USD = 66.8 AFN --}}
+                                        <div class="num font-extrabold text-[15px] text-brand" dir="ltr">1 {{ $bc }} = {{ $now }} {{ $c->code }}</div>
+                                        <div class="flex flex-wrap items-center gap-x-2 text-[11.5px] text-muted num" dir="ltr">
+                                            <span>1 {{ $c->code }} = {{ \App\Livewire\Tenant\Rates::inverse((string) $c->rate_to_usd) }} {{ $bc }}</span>
+                                            @if ($row['prev'])<span class="{{ $row['move'] > 0 ? 'text-debit' : 'text-credit' }}">{{ $row['move'] > 0 ? '▲' : '▼' }} {{ __('was') }} {{ \App\Livewire\Tenant\Rates::plain($row['prev']) }}</span>@endif
+                                            @if ($row['last'] && ! $row['today'])<span>{{ $row['last']->effective_at->cal() }}</span>@endif
+                                        </div>
+                                    </div>
                                     @if ($canEdit)
-                                        <input id="rate-{{ $c->id }}" @if ($loop->first) x-ref="first" @endif type="text" inputmode="decimal" dir="ltr" wire:model="rates.{{ $c->id }}"
-                                               class="input num font-extrabold text-[16px] text-end @error('rates.'.$c->id) border-debit! @enderror" autocomplete="off" @focus="$el.select()">
-                                    @else
-                                        <div class="num font-extrabold text-[17px] text-end" dir="ltr">{{ \App\Livewire\Tenant\Rates::plain((string) $c->rate_to_usd) }}</div>
+                                        <div class="shrink-0 w-[178px]">
+                                            <label for="rate-{{ $c->id }}" class="block text-[11.5px] font-bold text-muted mb-1">{{ __('New rate') }}</label>
+                                            <div class="flex items-stretch" dir="ltr">
+                                                <button type="button" @click="bump(-1)" class="w-9 rounded-s-[9px] border border-e-0 border-[#D5DEE3] bg-page hover:bg-brand-soft font-extrabold text-[16px]" aria-label="{{ __('Lower') }} {{ $c->code }}">−</button>
+                                                <input id="rate-{{ $c->id }}" @if ($loop->first) x-ref="first" @endif type="text" inputmode="decimal" dir="ltr" x-model="v" placeholder="{{ $now }}"
+                                                       class="input num font-extrabold text-[15px] text-center rounded-none! min-w-0 flex-1 @error('rates.'.$c->id) border-debit! @enderror" autocomplete="off" @focus="$el.select()">
+                                                <button type="button" @click="bump(1)" class="w-9 rounded-e-[9px] border border-s-0 border-[#D5DEE3] bg-page hover:bg-brand-soft font-extrabold text-[16px]" aria-label="{{ __('Raise') }} {{ $c->code }}">+</button>
+                                            </div>
+                                        </div>
                                     @endif
                                 </div>
+                                @if ($canEdit)
+                                    {{-- what the new price means, before it is saved --}}
+                                    <div x-cloak x-show="n && n !== now" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[9px] bg-accent/10 border border-accent/30 px-3 py-1.5 text-[12.5px] num" dir="ltr">
+                                        <span class="font-extrabold text-accent-ink">1 {{ $bc }} = <span x-text="n"></span> {{ $c->code }}</span>
+                                        <span class="text-muted line-through">{{ $now }}</span>
+                                        <span class="font-bold" :class="pct > 0 ? 'text-debit' : 'text-credit'" x-text="(pct > 0 ? '▲ +' : '▼ ') + pct.toFixed(2) + '%'"></span>
+                                        <button type="button" @click="v = ''" class="ms-auto text-muted hover:text-debit font-bold" dir="auto">{{ __('Undo') }}</button>
+                                    </div>
+                                @endif
                             </div>
                             @error('rates.'.$c->id)<p class="px-5 py-1 text-[12px] text-debit bg-debit/5">{{ $c->code }}: {{ $message }}</p>@enderror
                         @empty

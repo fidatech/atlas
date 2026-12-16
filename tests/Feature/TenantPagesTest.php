@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\Tenant\Accounts\Form;
 use App\Livewire\Tenant\Dashboard;
 use App\Livewire\Tenant\Entries\Create;
+use App\Livewire\Tenant\Hawalas\Index;
 use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Rates;
 use App\Livewire\Tenant\Settings\Company;
@@ -203,6 +204,35 @@ class TenantPagesTest extends TestCase
             $this->assertSame($before + 2, Transaction::count());
             $this->assertSame('-70.0000', bcsub((string) Lookups::balances($b->fresh())[$usd->id], '0', 4));
             $this->assertSame('row one', Transaction::query()->where('description', 'row one')->value('description'));
+        });
+    }
+
+    public function test_hawala_lists_start_on_today_and_filter_by_date_currency_and_saraf(): void
+    {
+        $this->client->run(function () {
+            $this->actingAs(User::where('email', 'owner@test.af')->first());
+            $usd = Currency::where('code', 'USD')->first();
+            $afn = Currency::where('code', 'AFN')->first();
+            $s1 = Account::create(['number' => 20, 'type' => 'saraf', 'name' => 'Saraf One']);
+            $s2 = Account::create(['number' => 21, 'type' => 'saraf', 'name' => 'Saraf Two']);
+            $p = app(Posting::class);
+            $p->hawalaOut($s1, $usd, '300', '0', 'cash', null, ['receiver_name' => 'Today Out']);
+            $p->hawalaOut($s2, $afn, '9000', '0', 'cash', null, ['receiver_name' => 'Old Out'], now()->subDays(5));
+            $p->hawalaIn($s2, $usd, '80', '0', ['receiver_name' => 'Old Waiting'], now()->subDays(9));
+
+            // pending: everything that waits, whatever its date (the set-up adds one more incoming hawala)
+            Livewire::test(Index::class)
+                ->assertSet('tab', 'pending')->assertSet('from', '')
+                ->assertSee('Old Waiting')->assertSee('Gul')->assertDontSee('Today Out')
+                // outgoing: today only, until the dates are changed
+                ->call('show', 'out')->assertSet('from', now()->toDateString())
+                ->assertSee('Today Out')->assertDontSee('Old Out')
+                ->call('period', 'all')->assertSee('Old Out')
+                ->set('currency', (string) $afn->id)->assertSee('Old Out')->assertDontSee('Today Out')
+                ->set('currency', '')->set('saraf', (string) $s1->id)->assertSee('Today Out')->assertDontSee('Old Out')
+                // all hawalas: today by default, both directions
+                ->call('show', 'all')->call('clearFilters')->assertSee('Today Out')->assertDontSee('Old Waiting')
+                ->set('from', now()->subDays(10)->toDateString())->assertSee('Old Waiting')->assertSee('Old Out');
         });
     }
 

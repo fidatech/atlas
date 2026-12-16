@@ -139,7 +139,9 @@ class Posting
         return DB::transaction(function () use ($partner, $currency, $amount, $commission, $funding, $customer, $details, $postedAt) {
             $hawala = Hawala::query()->create($this->hawalaFields($details) + [
                 'direction' => Hawala::OUT,
-                'status' => 'pending',
+                'status' => 'paid',                 // sent hawalas need no second approval
+                'paid_at' => $postedAt ?? now(),
+                'paid_by' => auth()->id(),
                 'posted_at' => $postedAt ?? now(),
                 'partner_account_id' => $partner->id,
                 'customer_account_id' => $customer?->id,
@@ -247,7 +249,8 @@ class Posting
 
     public function cancelHawala(Hawala $hawala, ?string $reason = null): void
     {
-        if ($hawala->status !== 'pending') {
+        // an incoming hawala can be cancelled until it is paid; an outgoing one (approved at once) any time
+        if ($hawala->status === 'cancelled' || ($hawala->status === 'paid' && $hawala->direction !== Hawala::OUT)) {
             throw new InvalidArgumentException(__('This hawala is not pending.'));
         }
         DB::transaction(function () use ($hawala, $reason) {
