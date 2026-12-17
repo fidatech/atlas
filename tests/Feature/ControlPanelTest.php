@@ -20,6 +20,7 @@ use App\Services\Central\Billing;
 use App\Support\Central\Staff;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\Feature\Concerns\UsesClient;
 use Tests\TestCase;
@@ -221,5 +222,34 @@ class ControlPanelTest extends TestCase
         $help->forceFill(['staff_role' => 'support'])->save();
         $ok = Staff::allows($help, 'clients.view');
         $this->actingAs($help)->get($base.'/preview')->assertStatus($ok ? 200 : 403);
+    }
+
+    public function test_admin_sees_a_clients_users_and_sets_a_new_password(): void
+    {
+        $this->artisan('atlas:demo', ['tenant' => 'phpunit_cp', '--days' => 2])->assertSuccessful();
+        [$id, $old] = $this->client->run(fn () => [User::query()->where('email', 'demo@fidaerp.com')->value('id'), DB::table('users')->where('email', 'demo@fidaerp.com')->value('password')]);
+        $this->actingAs($this->owner);
+        $page = Livewire::test(ClientShow::class, ['tenant' => $this->client->fresh()])->set('tab', 'users')
+            ->assertSee('demo@fidaerp.com')->assertSee(__('Change password'));
+
+        $page->call('askPassword', $id)->assertSet('showPassword', true)->set('newPassword', 'short')->call('savePassword')->assertHasErrors('newPassword');
+        $this->client->run(fn () => $this->assertSame($old, DB::table('users')->where('id', $id)->value('password')));
+
+        $page->set('newPassword', 'Brand-New-Pass-77')->call('savePassword')->assertHasNoErrors()->assertSet('showPassword', false)->assertSet('newPassword', '');
+        $this->client->run(function () use ($id) {
+            $hash = DB::table('users')->where('id', $id)->value('password');
+            $this->assertTrue(Hash::check('Brand-New-Pass-77', $hash));
+            $this->assertFalse(Hash::check('demo12345', $hash));
+        });
+        $log = AdminLog::query()->where('tenant_id', 'phpunit_cp')->where('action', 'client.password')->latest('id')->first();
+        $this->assertSame('demo@fidaerp.com', $log->description);
+        $this->assertStringNotContainsString('Brand-New-Pass-77', json_encode($log->toArray()));
+        AdminLog::query()->where('tenant_id', 'phpunit_cp')->delete();
+
+        // staff who may only look cannot change a password
+        $help = User::query()->updateOrCreate(['email' => 'acct@fida.af'], ['name' => 'Acct', 'password' => 'secret123', 'is_active' => true]);
+        $help->forceFill(['staff_role' => 'accountant'])->save();
+        $this->actingAs($help);
+        Livewire::test(ClientShow::class, ['tenant' => $this->client->fresh()])->call('askPassword', $id)->assertForbidden();
     }
 }
