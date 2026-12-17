@@ -61,6 +61,7 @@ Route::middleware(['web', InitializeTenancyByDomain::class, PreventAccessFromCen
         Route::get('/reports/debtors', Tenant\Reports\Balances::class)->middleware('permission:reports.view')->defaults('side', 'debit')->name('reports.debtors');
         Route::get('/reports/creditors', Tenant\Reports\Balances::class)->middleware('permission:reports.view')->defaults('side', 'credit')->name('reports.creditors');
         Route::redirect('/reports/balances', '/reports/debtors')->name('reports.balances');
+        Route::get('/reports/balance-sheet', Tenant\Reports\BalanceSheet::class)->middleware('permission:reports.view')->name('reports.balance-sheet');
         Route::get('/reports/balances-usd', Tenant\Reports\UsdBalances::class)->middleware('permission:reports.view')->name('reports.usd-balances');
         Route::get('/reports/commissions', Tenant\Reports\Commissions::class)->middleware('permission:reports.view')->name('reports.commissions');
         Route::get('/reports/closing-balances', Tenant\Reports\ClosingBalances::class)->middleware('permission:reports.view')->name('reports.closing-balances');
@@ -74,6 +75,7 @@ Route::middleware(['web', InitializeTenancyByDomain::class, PreventAccessFromCen
             Route::get('/export/statement/{account}.{format}', 'statement')->middleware('permission:accounts.view')->name('export.statement');
             Route::get('/export/journal.{format}', 'journal')->middleware('permission:accounts.view')->name('export.journal');
             Route::get('/export/{side}.{format}', 'balances')->whereIn('side', ['debtors', 'creditors'])->middleware('permission:reports.view')->name('export.balances');
+            Route::get('/export/balance-sheet.{format}', 'balanceSheet')->middleware('permission:reports.view')->name('export.balance-sheet');
             Route::get('/export/balances-usd.{format}', 'usdBalances')->middleware('permission:reports.view')->name('export.usd-balances');
             Route::get('/export/commissions.{format}', 'commissions')->middleware('permission:reports.view')->name('export.commissions');
             Route::get('/export/closing-balances.{format}', 'closingBalances')->middleware('permission:reports.view')->name('export.closing-balances');

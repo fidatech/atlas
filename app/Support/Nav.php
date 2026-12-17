@@ -66,6 +66,7 @@ class Nav
                 $link(__('Cash'), route('reports.cash'), $is('reports.cash'), 'reports.view'),
                 $link(__('Debtors'), route('reports.debtors'), $is('reports.debtors'), 'reports.view'),
                 $link(__('Creditors'), route('reports.creditors'), $is('reports.creditors'), 'reports.view'),
+                $link(__('Balance sheet'), route('reports.balance-sheet'), $is('reports.balance-sheet'), 'reports.view'),
                 $link(__('Balances in dollars'), route('reports.usd-balances'), $is('reports.usd-balances'), 'reports.view'),
                 $link(__('Account movements'), route('reports.movement'), $is('reports.movement'), 'reports.view'),
                 $link(__('Commissions'), route('reports.commissions'), $is('reports.commissions'), 'reports.view'),
@@ -142,6 +143,7 @@ class Nav
                 ['route' => 'expenses.index', 'icon' => 'receipt', 'tone' => 'debit', 'label' => __('Expenses'), 'text' => __('Expenses of the month by type.'), 'can' => 'expenses.view', 'figure' => 'expenses'],
             ]],
             ['group' => __('Activity'), 'items' => [
+                ['route' => 'reports.balance-sheet', 'icon' => 'journal', 'tone' => 'brand', 'label' => __('Balance sheet'), 'text' => __('Cash, what is owed to us and what we owe in every currency, and one final balance in dollars: positive or negative.'), 'can' => 'reports.view', 'figure' => null],
                 ['route' => 'reports.usd-balances', 'icon' => 'chart', 'tone' => 'credit', 'label' => __('Final balances in dollars'), 'text' => __('One final figure per account: its credit and debit balances in every currency, added up in dollars. PDF and Excel.'), 'can' => 'reports.view', 'figure' => null],
                 ['route' => 'reports.commissions', 'icon' => 'cash', 'tone' => 'credit', 'label' => __('Commissions'), 'text' => __('Commission earned on hawalas, by currency and by saraf, with the total in dollars.'), 'can' => 'reports.view', 'figure' => null],
                 ['route' => 'reports.closing-balances', 'icon' => 'lock', 'tone' => 'brand', 'label' => __('Closing balances'), 'text' => __('The balances you closed from the dashboard, kept as they were at that moment.'), 'can' => 'reports.view', 'figure' => null],

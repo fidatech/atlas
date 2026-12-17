@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\SetLocale;
 use App\Livewire\Tenant\Journal;
 use App\Livewire\Tenant\Reports\Balances;
+use App\Livewire\Tenant\Reports\BalanceSheet;
 use App\Livewire\Tenant\Reports\Cash;
 use App\Livewire\Tenant\Reports\ClosingBalances;
 use App\Livewire\Tenant\Reports\Commissions;
@@ -238,6 +239,24 @@ class ExportController extends Controller
     }
 
     /** Last balance of each account in dollars, all its currencies added up at today's rates. */
+    public function balanceSheet(Request $request, string $format): Response
+    {
+        $format = $this->format($format);
+        $d = BalanceSheet::compute($request->query('date'));
+        $rows = [];
+        foreach ($d['rows'] as $r) {
+            $rows[] = [$r['currency']->name().' ('.$r['currency']->code.')', $r['cash'], $r['owed'], $r['owe'], $r['net'], rtrim(rtrim(number_format((float) $r['currency']->rate_to_usd, 4, '.', ''), '0'), '.'), $r['usd']];
+        }
+        $sign = bccomp($d['net'], '0', 2);
+        $meta = [__('As of').': '.cal_date($d['day'] ?? now()),
+            __('Final balance in dollars').': '.money($d['net']).' USD ('.($sign < 0 ? __('Negative') : ($sign > 0 ? __('Positive') : '0')).')',
+            __('Balance = cash + owed to us − we owe. The dollar value uses today\'s rates.')];
+
+        return $this->table($format, __('Balance sheet'), $meta, [
+            [__('Currency'), 'l', 22], [__('Cash in the till'), 'r', 14], [__('Owed to us'), 'r', 14], [__('We owe'), 'r', 14], [__('Balance'), 'r', 14], [__('Rate'), 'r', 8], [__('Balance').' USD', 'r', 14],
+        ], $rows, [__('Total').' USD', $d['cash'], $d['owed'], $d['owe'], '', '', $d['net']], [1, 2, 3, 4, 5, 6], true, [2 => 'debit', 3 => 'credit', 4 => 'signed', 6 => 'signed']);
+    }
+
     public function usdBalances(Request $request, string $format): Response
     {
         $format = $this->format($format);
