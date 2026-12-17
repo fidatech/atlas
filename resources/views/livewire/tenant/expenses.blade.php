@@ -142,9 +142,9 @@
                             <h2 id="expense-title" class="font-extrabold text-[18px] leading-tight">{{ $editId ? __('Edit expense') : __('New expense') }}</h2>
                             <p class="text-[12.5px] text-white/85">{{ __('Paid from the cash; the till goes down by this amount.') }}</p>
                         </div>
-                        <button type="button" @click="open = false" class="relative w-9 h-9 rounded-[10px] bg-white/15 hover:bg-white/25 flex items-center justify-center" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
+                        <button type="button" @click="open = false" class="dlg-close relative w-9 h-9 rounded-[10px] bg-white/15 hover:bg-white/25 flex items-center justify-center" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
                     </div>
-                    <div class="overflow-y-auto p-5 space-y-4">
+                    <div class="dlg-body overflow-y-auto p-5 space-y-4">
                         <div>
                             <div class="flex items-center justify-between"><label for="exp-type" class="field-label">{{ __('Expense type') }}</label>
                                 @can('accounts.create')<a href="{{ route('accounts.create', ['type' => 'expense']) }}" wire:navigate class="text-[12.5px] font-bold text-brand mb-1">+ {{ __('Add expense type') }}</a>@endcan</div>
@@ -171,7 +171,7 @@
                             <x-date-input model="date" id="exp-date" :clear="false" class="w-full" />
                         </x-field>
                     </div>
-                    <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t border-divider bg-[#F8FAFB]">
+                    <div class="flex flex-wrap items-center justify-end gap-2 dlg-foot px-5 py-3 border-t border-divider bg-[#F8FAFB]">
                         <button type="button" @click="open = false" class="btn-light">{{ __('Cancel') }}</button>
                         @unless ($editId)<button type="button" wire:click="save(true)" class="btn-ghost" wire:loading.attr="disabled" wire:target="save">{!! fa('plus') !!} {{ __('Save and new') }}</button>@endunless
                         <button type="submit" class="btn-debit min-w-[120px]" wire:loading.attr="disabled" wire:target="save">{!! fa('check') !!} {{ $editId ? __('Save changes') : __('Save') }}</button>

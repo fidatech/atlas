@@ -299,3 +299,39 @@ html[dir='rtl'] .t tr.mv-row.mv-a > td.mv-key:first-child { box-shadow: inset -4
 html[dir='rtl'] .t tr.mv-row.mv-b > td.mv-key:first-child { box-shadow: inset -4px 0 0 #0E4A5C; }
 .t tr.mv-row > td.mv-key + td.mv-key { box-shadow: none !important; }
 html[dir='ltr'] .t tr.mv-row > td.mv-key:first-child { }
+
+/* ------------------------------------------------------------------------------------------------------------
+   Dialogs, the same everywhere
+   ------------------------------------------------------------------------------------------------------------ */
+html.dialog-open, html.dialog-open body { overflow: hidden; overscroll-behavior: none; }
+[aria-modal='true'] .dlg-body, [aria-modal='true'] .overflow-y-auto { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+[aria-modal='true'] > form, [aria-modal='true'] > div:not([aria-hidden]) { max-width: 100vw; }
+[aria-modal='true'] .dlg-body { min-width: 0; }
+[aria-modal='true'] .dlg-body > * { min-width: 0; max-width: 100%; }
+/* a clear ring on every control of a dialog, white on the coloured headers */
+[aria-modal='true'] :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2.5px solid #0E4A5C; outline-offset: 2px; }
+[aria-modal='true'] .dlg-close:focus-visible, [aria-modal='true'] .text-white :focus-visible { outline-color: #fff; }
+[aria-modal='true'] .error { font-weight: 700; color: #B91C1C; }
+[aria-modal='true'] .field-label { color: #14242B; }
+[aria-modal='true'] ::placeholder { color: #6B7A80; opacity: 1; }
+@media (max-width: 639px) {
+    /* a sheet from the bottom of the phone: big targets, the buttons always in reach above the home bar */
+    [aria-modal='true'] .dlg-close { width: 44px; height: 44px; border-radius: 12px; }
+    [aria-modal='true'] .dlg-foot { position: sticky; bottom: 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); gap: 8px; }
+    [aria-modal='true'] .dlg-foot > :is(button, a) { flex: 1 1 0; min-width: 0; min-height: 46px; padding-inline: 10px; }
+    [aria-modal='true'] .dlg-foot > .btn:last-child { flex: 1.4 1 0; }
+    [aria-modal='true'] .dlg-body { padding-inline: 16px; }
+    [aria-modal='true'] :is(input, select, textarea) { font-size: 16px; }   /* below 16px the iPhone zooms the page on focus */
+    [aria-modal='true'] .seg-item { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { [aria-modal='true'] * { transition: none !important; animation: none !important; } }
+
+/* Date and time boxes drawn by the phone: on the iPhone they ignore the width and padding of the box and run out
+   of the form, so the system look is switched off and the value is laid out like any other field. */
+input.date-native, input[type='date'].input, input[type='datetime-local'].input, input[type='time'].input {
+    -webkit-appearance: none; appearance: none; display: flex; align-items: center; min-width: 0; max-width: 100%; box-sizing: border-box;
+    padding-inline: 14px; text-align: start; line-height: 1.2; overflow: hidden;
+}
+input.date-native::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.3em; }
+html[dir='rtl'] input.date-native::-webkit-date-and-time-value { text-align: right; }
+input.date-native::-webkit-calendar-picker-indicator { margin: 0; padding: 4px; opacity: .65; cursor: pointer; }

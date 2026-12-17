@@ -15,10 +15,10 @@
                             <h2 id="rates-title" class="font-extrabold text-[16px]">{{ __('Today\'s rates') }}</h2>
                             <p class="text-[12.5px] text-muted">{{ now()->translatedFormat('l') }} · {{ \App\Support\Cal::long(now()) }} · {{ __('Type a new rate only where the price changed.') }}</p>
                         </div>
-                        <button type="button" class="icon-btn w-9 h-9" @click="open = false" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
+                        <button type="button" class="dlg-close icon-btn w-9 h-9" @click="open = false" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
                     </div>
 
-                    <div class="overflow-y-auto">
+                    <div class="dlg-body overflow-y-auto">
                         @forelse ($rows as $row)
                             @php $c = $row['currency']; $now = \App\Livewire\Tenant\Rates::plain((string) $c->rate_to_usd); $bc = $base?->code ?? 'USD';
                                  $step = (float) $now >= 100 ? 0.5 : ((float) $now >= 10 ? 0.05 : 0.005); @endphp
@@ -83,7 +83,7 @@
                         @endif
                     </div>
 
-                    <div class="flex items-center justify-between gap-2 px-5 py-3 border-t border-divider">
+                    <div class="dlg-foot flex items-center justify-between gap-2 px-5 py-3 border-t border-divider">
                         @can('rates.manage')
                             <a href="{{ route('settings.currencies') }}" wire:navigate class="text-[13px] font-bold text-brand">{{ __('Currencies & rates') }}</a>
                         @else

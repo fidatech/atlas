@@ -45,10 +45,10 @@
                         <span x-cloak x-show="tone === 'brand'">{{ __('Move a balance from one account to another.') }}</span>
                     </p>
                 </div>
-                <button type="button" @click="open = false" class="relative w-9 h-9 rounded-[10px] bg-white/15 hover:bg-white/25 flex items-center justify-center" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
+                <button type="button" @click="open = false" class="dlg-close relative w-9 h-9 rounded-[10px] bg-white/15 hover:bg-white/25 flex items-center justify-center" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
             </div>
 
-            <div class="overflow-y-auto p-5 space-y-4">
+            <div class="dlg-body overflow-y-auto p-5 space-y-4">
                 {{-- correcting a saved entry may also change its side --}}
                 @if ($editId && $mode !== 'transfer')
                     <div class="grid grid-cols-2 gap-2.5">
@@ -118,7 +118,7 @@
                 </x-field>
             </div>
 
-            <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t border-divider bg-[#F8FAFB]">
+            <div class="flex flex-wrap items-center justify-end gap-2 dlg-foot px-5 py-3 border-t border-divider bg-[#F8FAFB]">
                 <button type="button" @click="open = false" class="btn-light">{{ __('Cancel') }}</button>
                 @unless ($editId)
                     <button type="button" wire:click="save(true)" class="btn-ghost" wire:loading.attr="disabled" wire:target="save">{!! fa('plus') !!} {{ __('Save and new') }}</button>

@@ -240,11 +240,11 @@
     @endcan
 
     {{-- Delete confirmation --}}
-    <div x-cloak x-show="confirmVoid" class="fixed inset-0 z-50 bg-ink/40 flex items-end sm:items-center justify-center p-3" @keydown.escape.window="confirmVoid = null">
+    <div x-cloak x-show="confirmVoid" class="fixed inset-0 z-[70] bg-ink/40 flex items-end sm:items-center justify-center p-3" @keydown.escape.window="confirmVoid = null" role="alertdialog" aria-modal="true" aria-labelledby="void-title" aria-describedby="void-text">
         <div class="card w-full max-w-[420px] p-5 space-y-4" @click.outside="confirmVoid = null">
-            <div class="flex items-center gap-3"><x-tone-icon icon="trash" tone="debit" /><div class="font-extrabold text-[16px]">{{ __('Delete this transaction?') }}</div></div>
-            <p class="text-[13.5px] text-muted">{{ __('It is removed from all balances but kept in the history. Other users are notified.') }}</p>
-            <input x-model="reason" class="input" placeholder="{{ __('Reason (optional)') }}">
+            <div class="flex items-center gap-3"><x-tone-icon icon="trash" tone="debit" /><h2 id="void-title" class="font-extrabold text-[16px]">{{ __('Delete this transaction?') }}</h2></div>
+            <p id="void-text" class="text-[13.5px] text-muted">{{ __('It is removed from all balances but kept in the history. Other users are notified.') }}</p>
+            <input x-model="reason" class="input" placeholder="{{ __('Reason (optional)') }}" aria-label="{{ __('Reason (optional)') }}">
             <div class="flex gap-2">
                 <button type="button" class="btn-debit flex-1" @click="$wire.void(confirmVoid, reason); confirmVoid = null">{{ __('Delete') }}</button>
                 <button type="button" class="btn-ghost flex-1" @click="confirmVoid = null">{{ __('Cancel') }}</button>

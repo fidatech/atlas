@@ -262,3 +262,66 @@ document.addEventListener('alpine:init', () => {
         clear() { this.y = this.m = this.d = ''; this.model = ''; },
     }));
 });
+
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dialogs. Every overlay marked role="dialog" (or "alertdialog") with aria-modal gets the same behaviour, however
+// it is opened: the page behind stops scrolling, the keyboard stays inside the dialog (Tab goes round), the first
+// field is focused, and when it closes the keyboard goes back to the button that opened it.
+// ---------------------------------------------------------------------------------------------------------------
+(() => {
+    const SELECTOR = '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]';
+    const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const shown = (el) => el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const open = new Map();   // dialog -> the element that had the keyboard before it opened
+    const top = () => { let last = null; open.forEach((_, d) => { last = d; }); return last; };
+    const fields = (d) => [...d.querySelectorAll(FOCUSABLE)].filter((el) => shown(el) && !el.classList.contains('select2-hidden-accessible'));
+
+    const enter = (d) => {
+        open.set(d, lastOutside && !d.contains(lastOutside) ? lastOutside : null);
+        document.documentElement.classList.add('dialog-open');
+        setTimeout(() => {
+            if (!open.has(d) || d.contains(document.activeElement)) return;      // the form already chose its own first field
+            const first = d.querySelector('[autofocus]') || fields(d).find((el) => /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.type !== 'checkbox')
+                || fields(d).find((el) => !el.classList.contains('dlg-close')) || fields(d)[0];
+            if (first) first.focus({ preventScroll: true });
+        }, 80);
+    };
+    const leave = (d) => {
+        const opener = open.get(d);
+        open.delete(d);
+        if (!open.size) document.documentElement.classList.remove('dialog-open');
+        if (opener && opener.isConnected && shown(opener) && (!document.activeElement || document.activeElement === document.body || d.contains(document.activeElement) || !shown(document.activeElement))) opener.focus({ preventScroll: true });
+    };
+    // the last control that had the keyboard (or was pressed) outside every dialog: where focus returns on closing
+    let lastOutside = null;
+    const note = (e) => { const el = e.target.closest ? e.target.closest('a[href], button, input, select, textarea, [tabindex]') : null; if (el && !el.closest(SELECTOR)) lastOutside = el; };
+    document.addEventListener('focusin', note, true);
+    document.addEventListener('pointerdown', note, true);
+    let queued = false;
+    const check = () => {
+        queued = false;
+        const now = new Set([...document.querySelectorAll(SELECTOR)].filter(shown));
+        open.forEach((_, d) => { if (!now.has(d)) leave(d); });
+        now.forEach((d) => { if (!open.has(d)) enter(d); });
+    };
+    const queue = () => { if (!queued) { queued = true; requestAnimationFrame(check); } };
+
+    document.addEventListener('keydown', (e) => {
+        const d = top();
+        if (!d || e.key !== 'Tab') return;
+        if (e.target.closest && e.target.closest('.select2-container--open')) return;   // the open drop-down list lives outside the dialog
+        const list = fields(d);
+        if (!list.length) return;
+        const first = list[0], last = list[list.length - 1], inside = d.contains(document.activeElement);
+        if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus(); }
+    }, true);
+
+    const start = () => {
+        new MutationObserver(queue).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+        queue();
+    };
+    document.body ? start() : document.addEventListener('DOMContentLoaded', start);
+    document.addEventListener('livewire:navigated', () => { open.clear(); document.documentElement.classList.remove('dialog-open'); queue(); });
+})();

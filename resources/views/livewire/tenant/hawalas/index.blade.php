@@ -128,12 +128,12 @@
     <div class="flex justify-end">{{ $hawalas->onEachSide(1)->links('components.pager') }}</div>
 
     @if ($paying)
-        <div class="fixed inset-0 z-50 bg-ink/40 flex items-end sm:items-center justify-center p-3">
-            <div class="card w-full max-w-[440px] p-5 space-y-4">
+        <div class="fixed inset-0 z-[70] bg-ink/40 flex items-end sm:items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="pay-title" wire:key="pay-{{ $paying->id }}" @keydown.escape.window="$wire.set('payId', null)">
+            <div class="card w-full max-w-[440px] p-5 space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain">
                 <div class="flex items-center gap-3">
                     <x-tone-icon icon="check" tone="credit" />
                     <div>
-                        <div class="font-extrabold text-[16px]">{{ $paying->direction === 'in' ? __('Pay hawala') : __('Confirm hawala was paid') }}</div>
+                        <h2 id="pay-title" class="font-extrabold text-[16px]">{{ $paying->direction === 'in' ? __('Pay hawala') : __('Confirm hawala was paid') }}</h2>
                         <div class="text-[13px] text-muted">{{ $paying->receiver_name }} · <span class="num font-bold">{{ money($paying->amount) }} {{ $paying->currency->code }}</span></div>
                     </div>
                 </div>
