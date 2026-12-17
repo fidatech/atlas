@@ -252,4 +252,28 @@ class ControlPanelTest extends TestCase
         $this->actingAs($help);
         Livewire::test(ClientShow::class, ['tenant' => $this->client->fresh()])->call('askPassword', $id)->assertForbidden();
     }
+
+    public function test_every_address_of_the_system_is_https_only(): void
+    {
+        config(['app.force_https' => true, 'tenancy.central_domains' => ['localhost', '127.0.0.1', 'atlas-erp.example']]);
+        // a visitor on http:// is sent to the same page on https://, on the main domain and on any client subdomain
+        $this->get('http://atlas-erp.example/admin/login')->assertStatus(301)->assertRedirect('https://atlas-erp.example/admin/login');
+        $this->get('http://anything-new.atlas-erp.example/login?email=a%40b.af')->assertStatus(301)->assertRedirect('https://anything-new.atlas-erp.example/login?email=a%40b.af');
+        // behind the proxy the server is reached over HTTPS, the visitor's own scheme comes in a header
+        $this->withHeaders(['CF-Visitor' => '{"scheme":"http"}'])->get('https://atlas-erp.example/admin/login')->assertStatus(301);
+        $this->withHeaders(['X-Forwarded-Proto' => 'http', 'CF-Visitor' => ''])->get('https://atlas-erp.example/admin/login')->assertStatus(301);
+        // a form is not turned into a GET
+        $this->withHeaders(['CF-Visitor' => '', 'X-Forwarded-Proto' => ''])->post('http://atlas-erp.example/admin/login')->assertStatus(308);
+        // over HTTPS: no redirect, and browsers are told to stay on HTTPS
+        $this->withHeaders(['CF-Visitor' => '{"scheme":"https"}', 'X-Forwarded-Proto' => 'https'])->get('https://atlas-erp.example/admin/login')
+            ->assertOk()->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        // development addresses and a client's outside domain without a certificate are left alone
+        $this->withHeaders(['CF-Visitor' => '', 'X-Forwarded-Proto' => ''])->get('http://localhost/admin/login')->assertOk();
+        $this->assertNotSame(301, $this->get('http://some-own-domain.example/login')->getStatusCode());
+        // the host a proxy claims is never believed: it decides whose books open
+        $this->withHeaders(['X-Forwarded-Host' => 'phpunit_cp.localhost'])->get('http://localhost/admin/login')->assertOk()->assertSee(__('Control panel'));
+
+        config(['app.force_https' => false]);
+        $this->get('http://atlas-erp.example/admin/login')->assertOk();
+    }
 }

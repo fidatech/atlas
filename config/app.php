@@ -29,6 +29,12 @@ return [
     'env' => env('APP_ENV', 'production'),
 
     /*
+    | Serve the system's own domain and every subdomain under it over HTTPS only: http:// is redirected, links are
+    | written with https://, and cookies are sent over HTTPS only. On by default in production.
+    */
+    'force_https' => (bool) env('FORCE_HTTPS', env('APP_ENV', 'production') === 'production'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------

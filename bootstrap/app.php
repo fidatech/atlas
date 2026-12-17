@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\CentralOnly;
 use App\Http\Middleware\CheckSubscription;
+use App\Http\Middleware\ForceHttps;
 use App\Http\Middleware\ServerTiming;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\StaffCan;
@@ -9,6 +10,7 @@ use App\Http\Middleware\TouchLastSeen;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
@@ -28,6 +30,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(ServerTiming::class);
+        $middleware->prepend(ForceHttps::class);
+        // The proxy in front (Cloudflare) says how the visitor came and from where. Its word on the host is NOT taken:
+        // the host decides which client's books are opened.
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_PORT);
         $middleware->alias([
             'locale' => SetLocale::class,
             'subscription' => CheckSubscription::class,

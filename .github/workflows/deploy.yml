@@ -321,6 +321,10 @@ jobs:
         run: |
           sleep 3
           ssh server 'uapi --output=json SSL start_autossl_check >/dev/null 2>&1' || true
+          for url in "http://demo.$DOMAIN/login" "http://$DOMAIN/"; do
+            echo "HTTPS only: $url → $(curl -s -o /dev/null -w '%{http_code} to %{redirect_url}' --max-time 25 "$url" || echo fail)" | tee -a report.txt
+          done
+          echo "HTTPS header: $(curl -s -o /dev/null -D - --max-time 25 "https://demo.$DOMAIN/login" | grep -i '^strict-transport-security' | tr -d '\r' || echo missing)" | tee -a report.txt
           for url in "https://$DOMAIN/admin/login" "http://$DOMAIN/admin/login" "https://demo.$DOMAIN/login" "http://demo.$DOMAIN/login"; do
             echo "$url → $(curl -s -o /tmp/a.html -w '%{http_code}' -L --max-time 25 "$url" || echo fail) $(grep -o '<title>[^<]*' /tmp/a.html 2>/dev/null | head -1)" | tee -a report.txt
           done
