@@ -568,11 +568,11 @@ class TenantPagesTest extends TestCase
     {
         $this->as('owner@test.af');
         // the journal is its own page; Transactions is one menu line, its forms open from buttons on the page
-        $this->get($this->base.'/journal')->assertOk()->assertDontSee('class="subnav', false)->assertDontSee('menu-sublink', false);
-        $this->get($this->base.'/entry')->assertOk()->assertDontSee('class="subnav', false)->assertSee(__('Multiple entries'))->assertSee(__("Today's transactions"))->assertSee('open-multi', false);
+        $this->get($this->base.'/journal')->assertOk()->assertDontSee('tabs tabs-bar', false)->assertDontSee('menu-sublink', false);
+        $this->get($this->base.'/entry')->assertOk()->assertDontSee('tabs tabs-bar', false)->assertSee(__('Multiple entries'))->assertSee(__("Today's transactions"))->assertSee('open-multi', false);
         $this->get($this->base.'/entry?side=debit')->assertOk()->assertSee('id="entry-title"', false);
-        $this->get($this->base.'/settings/users')->assertOk()->assertSee('class="subnav', false)->assertSee(__('Roles & permissions'));
-        $this->get($this->base.'/')->assertOk()->assertDontSee('class="subnav', false);
+        $this->get($this->base.'/settings/users')->assertOk()->assertSee('tabs tabs-bar', false)->assertSee(__('Roles & permissions'));
+        $this->get($this->base.'/')->assertOk()->assertDontSee('tabs tabs-bar', false);
     }
 
     public function test_hub_pages_show_only_the_cards_the_user_may_open(): void

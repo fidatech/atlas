@@ -30,12 +30,12 @@
     </div>
 
     {{-- Tabs --}}
-    <nav class="flex gap-1.5 overflow-x-auto pb-1">
+    <x-tab-strip :bar="false" :label="__('Sections')" role="tablist">
         @foreach (['overview' => __('Overview'), 'users' => __('Users'), 'billing' => __('Subscription and money'), 'system' => __('Domains, imports and backups'), 'support' => __('Support and log')] as $k => $l)
             @continue($k === 'billing' && ! $can['billing'])
-            <button type="button" wire:click="$set('tab', '{{ $k }}')" class="chip h-9 px-3.5 text-[13px] whitespace-nowrap {{ $tab === $k ? 'bg-brand text-white' : 'bg-white border border-line text-ink' }}">{{ $l }}</button>
+            <button type="button" wire:click="$set('tab', '{{ $k }}')" class="tabs-link" role="tab" aria-selected="{{ $tab === $k ? 'true' : 'false' }}">{{ $l }}</button>
         @endforeach
-    </nav>
+    </x-tab-strip>
 
     @if ($tab === 'overview')
         <div class="grid lg:grid-cols-3 gap-4 items-start">

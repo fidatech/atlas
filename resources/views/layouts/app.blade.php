@@ -88,8 +88,8 @@
 
 <div class="lg:ps-[264px] min-h-dvh flex flex-col">
     {{-- Top bar --}}
-    <header class="sticky top-0 z-30 h-[64px] bg-white/92 backdrop-blur border-b border-line print:hidden">
-        <div class="h-full flex items-center gap-2.5 px-3 lg:px-6">
+    <header class="sticky top-0 z-30 bg-white/92 backdrop-blur border-b border-line print:hidden">
+        <div class="h-[64px] flex items-center gap-2.5 px-3 lg:px-6">
                         @isset($back)
                 <a href="{{ $back }}" wire:navigate.hover class="icon-btn w-10 h-10 lg:hidden" aria-label="{{ __('Back') }}">{!! icon('back', 'w-5 h-5 '.($rtl ? '' : 'rotate-180')) !!}</a>
             @else
@@ -161,6 +161,14 @@
                 </div>
             @endif
         @endif
+        {{-- The pages of this menu group: a strip of tabs fixed right under the top bar, on every page of the group --}}
+        @if ($subnav)
+            <x-tab-strip :label="$subnav['label']" :icon="$subnav['icon'] ?? null">
+                @foreach ($subnav['children'] as $child)
+                    <a href="{{ $child['url'] }}" wire:navigate.hover class="tabs-link" @if ($child['current']) aria-current="page" @endif>{{ $child['label'] }}</a>
+                @endforeach
+            </x-tab-strip>
+        @endif
     </header>
 
     <main id="main" tabindex="-1" class="flex-1 px-3 lg:px-6 pt-4 lg:pt-5 pb-28 lg:pb-8 w-full max-w-[1320px] mx-auto outline-none">
@@ -194,13 +202,6 @@
         </div>
         @isset($subtitle)<p class="lg:hidden -mt-1 mb-3 text-[12.5px] text-muted">{{ $subtitle }}</p>@endisset
 
-        @if ($subnav)
-            <nav class="subnav print:hidden" aria-label="{{ $subnav['label'] }}">
-                @foreach ($subnav['children'] as $child)
-                    <a href="{{ $child['url'] }}" wire:navigate.hover class="subnav-link" @if ($child['current']) aria-current="page" @endif>{{ $child['label'] }}</a>
-                @endforeach
-            </nav>
-        @endif
         @foreach ($announcements ?? [] as $an)
             <div x-data="{ hide: localStorage.getItem('an{{ $an->id }}') }" x-show="!hide" class="mb-4 flex items-start gap-3 px-4 py-3 rounded-[12px] border {{ ['info' => 'bg-brand-soft border-brand/20 text-brand', 'warning' => 'bg-accent-soft border-accent/40 text-accent-ink', 'danger' => 'bg-debit-soft border-debit/30 text-debit-ink'][$an->level] ?? '' }} print:hidden">
                 {!! icon('bell', 'w-5 h-5 shrink-0 mt-0.5') !!}
