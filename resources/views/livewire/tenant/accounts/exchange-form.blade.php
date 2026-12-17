@@ -29,13 +29,13 @@
                     <h2 id="ex-title" class="font-extrabold text-[18px] leading-tight">{{ __('Exchange in the account') }}</h2>
                     <p class="text-[12.5px] text-white/85">{{ $account->name }} · {{ __('One currency of the balance becomes another. No cash moves.') }}</p>
                 </div>
-                <button type="button" @click="open = false" class="w-9 h-9 rounded-[10px] bg-white/15 hover:bg-white/25 flex items-center justify-center" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
+                <button type="button" @click="open = false" class="dlg-close w-9 h-9 rounded-[10px] bg-white/15 hover:bg-white/25 flex items-center justify-center" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
             </div>
-            <div class="overflow-y-auto p-5 space-y-3.5">
+            <div class="dlg-body overflow-y-auto p-5 space-y-3.5">
                 {{-- gives --}}
                 <div class="rounded-[12px] border bg-[#FEF2F2] border-debit/30 p-3.5">
                     <div class="flex items-center justify-between mb-1.5"><label for="ex-from" class="field-label text-debit mb-0!">{{ __('The account gives') }}</label>
-                        <span class="text-[11.5px] text-muted">{{ __('Balance') }}: <b class="num" :class="bal(from) > 0 ? 'text-credit' : (bal(from) < 0 ? 'text-debit' : '')" dir="ltr" x-text="fmt(Math.abs(bal(from))) + ' ' + (codes[from] ?? '')"></b></span></div>
+                        <span class="text-[11.5px] text-muted">{{ __('Balance') }}: <b class="num" :class="bal(from) > 0 ? 'text-credit-ink' : (bal(from) < 0 ? 'text-debit-ink' : '')" dir="ltr" x-text="fmt(Math.abs(bal(from))) + ' ' + (codes[from] ?? '')"></b></span></div>
                     <div class="flex gap-2" dir="ltr">
                         <input id="ex-from" x-amount x-model="a" @input="last = 'a'; calc()" class="input amount-input num bg-white text-debit! flex-1 min-w-0" placeholder="0" autocomplete="off" required>
                         <select :value="from" @change="pick('from', $event.target.value)" class="select num w-[100px] font-bold" aria-label="{{ __('Currency') }}">@foreach ($currencies as $c)<option value="{{ $c->id }}">{{ $c->code }}</option>@endforeach</select>
@@ -55,7 +55,7 @@
                 {{-- receives --}}
                 <div class="rounded-[12px] border bg-[#F0F9F3] border-credit/30 p-3.5">
                     <div class="flex items-center justify-between mb-1.5"><label for="ex-to" class="field-label text-credit mb-0!">{{ __('The account receives') }}</label>
-                        <span class="text-[11.5px] text-muted">{{ __('Balance') }}: <b class="num" :class="bal(to) > 0 ? 'text-credit' : (bal(to) < 0 ? 'text-debit' : '')" dir="ltr" x-text="fmt(Math.abs(bal(to))) + ' ' + (codes[to] ?? '')"></b></span></div>
+                        <span class="text-[11.5px] text-muted">{{ __('Balance') }}: <b class="num" :class="bal(to) > 0 ? 'text-credit-ink' : (bal(to) < 0 ? 'text-debit-ink' : '')" dir="ltr" x-text="fmt(Math.abs(bal(to))) + ' ' + (codes[to] ?? '')"></b></span></div>
                     <div class="flex gap-2" dir="ltr">
                         <input id="ex-to" x-amount x-model="b" @input="last = 'b'; calc()" class="input amount-input num bg-white text-credit! flex-1 min-w-0" placeholder="0" autocomplete="off" required>
                         <select :value="to" @change="pick('to', $event.target.value)" class="select num w-[100px] font-bold" aria-label="{{ __('Currency') }}">@foreach ($currencies as $c)<option value="{{ $c->id }}">{{ $c->code }}</option>@endforeach</select>
@@ -65,7 +65,7 @@
                     <input id="ex-desc" wire:model="description" class="input">
                 </x-field>
             </div>
-            <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t border-divider bg-[#F8FAFB]">
+            <div class="flex flex-wrap items-center justify-end gap-2 dlg-foot px-5 py-3 border-t border-divider bg-[#F8FAFB]">
                 <button type="button" @click="open = false" class="btn-light">{{ __('Cancel') }}</button>
                 <button type="submit" class="btn-accent min-w-[130px]" wire:loading.attr="disabled" wire:target="save">{!! fa('check') !!} {{ __('Save exchange') }}</button>
             </div>

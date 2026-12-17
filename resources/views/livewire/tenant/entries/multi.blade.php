@@ -17,7 +17,7 @@
                     <h2 id="multi-title" class="font-extrabold text-[18px] leading-tight">{{ __('Multiple entries') }}</h2>
                     <p class="text-[12.5px] text-white/85">{{ __('One date, many credits and debits. They are saved together: all rows or none.') }}</p>
                 </div>
-                <button type="button" @click="open = false" class="w-9 h-9 rounded-[10px] bg-white/15 hover:bg-white/25 flex items-center justify-center" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
+                <button type="button" @click="open = false" class="dlg-close w-9 h-9 rounded-[10px] bg-white/15 hover:bg-white/25 flex items-center justify-center" aria-label="{{ __('Close') }}">{!! icon('x', 'w-4 h-4') !!}</button>
             </div>
 
             <div class="px-5 py-3 border-b border-divider bg-[#F8FAFB] flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -31,7 +31,7 @@
                 @error('rows')<p class="error mt-0!" role="alert">{{ $message }}</p>@enderror
             </div>
 
-            <div class="overflow-y-auto p-3 sm:p-5 min-h-[260px]">
+            <div class="dlg-body overflow-y-auto p-3 sm:p-5 min-h-[260px]">
                 <div class="multi-grid max-lg:hidden px-2 pb-1.5 text-[12px] font-bold text-muted">
                     <span>#</span><span>{{ __('Account') }}</span><span>{{ __('Type') }}</span><span>{{ __('Amount') }}</span><span>{{ __('Currency') }}</span><span>{{ __('Description') }}</span><span></span>
                 </div>
@@ -62,7 +62,7 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-divider bg-[#F8FAFB]">
+            <div class="flex flex-wrap items-center justify-between gap-2 dlg-foot px-5 py-3 border-t border-divider bg-[#F8FAFB]">
                 <span class="text-[12.5px] text-muted"><span class="num" x-text="rows.length"></span> · {{ __('Empty rows are skipped.') }}</span>
                 <div class="flex gap-2">
                     <button type="button" @click="open = false" class="btn-light">{{ __('Cancel') }}</button>

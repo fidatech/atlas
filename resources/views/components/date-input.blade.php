@@ -5,7 +5,7 @@
     [$cy] = \App\Support\Cal::convert((int) date('Y'), (int) date('n'), (int) date('j'));
 @endphp
 @if ($cal === 'gregorian')
-    <input @if ($id) id="{{ $id }}" @endif type="{{ $time ? 'datetime-local' : 'date' }}" wire:model{{ $live ? '.live' : '' }}="{{ $model }}" dir="ltr" {{ $attributes->merge(['class' => 'input num']) }}>
+    <input @if ($id) id="{{ $id }}" @endif type="{{ $time ? 'datetime-local' : 'date' }}" wire:model{{ $live ? '.live' : '' }}="{{ $model }}" dir="ltr" {{ $attributes->merge(['class' => 'input num date-native']) }}>
 @else
     <div x-data="calDate('{{ $cal }}', $wire.entangle('{{ $model }}'){{ $live ? '.live' : '' }}, {{ $time ? 'true' : 'false' }})" dir="ltr"
          {{ $attributes->merge(['class' => 'inline-flex items-stretch gap-1 max-w-full']) }} role="group" aria-label="{{ __('Date') }}">
