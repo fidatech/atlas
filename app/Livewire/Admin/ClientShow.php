@@ -14,6 +14,9 @@ use App\Support\Central\Staff;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -83,6 +86,15 @@ class ClientShow extends Component
     public bool $payBySeller = false;
 
     public string $newDomain = '';
+
+    // a new password for one of the client's users
+    public bool $showPassword = false;
+
+    public ?int $passwordUserId = null;
+
+    public string $passwordUser = '';
+
+    public string $newPassword = '';
 
     // wipe the data a client entered while trying the system
     public bool $showWipe = false;
@@ -267,6 +279,48 @@ class ClientShow extends Component
         }
     }
 
+    public function askPassword(int $userId): void
+    {
+        $this->must('clients.manage');
+        $user = $this->tenant->run(fn () => DB::table('users')->where('id', $userId)->first(['id', 'name', 'email']));
+        abort_unless($user, 404);
+        $this->resetErrorBag();
+        $this->passwordUserId = (int) $user->id;
+        $this->passwordUser = $user->name.' · '.$user->email;
+        $this->newPassword = '';
+        $this->showPassword = true;
+    }
+
+    /** Set a new password for one user of the client. He is signed out everywhere and signs in with the new one. */
+    public function savePassword(): void
+    {
+        $this->must('clients.manage');
+        $this->resetErrorBag();
+        $this->validate(['newPassword' => ['required', 'string', 'min:8', 'max:100']], [], ['newPassword' => __('New password')]);
+        $id = $this->passwordUserId;
+        $email = $this->tenant->run(function () use ($id) {
+            $user = DB::table('users')->where('id', $id)->first(['id', 'email']);
+            if (! $user) {
+                return null;
+            }
+            DB::table('users')->where('id', $id)->update(['password' => Hash::make($this->newPassword), 'remember_token' => Str::random(60), 'updated_at' => now()]);
+            if (Schema::hasTable('sessions')) {
+                DB::table('sessions')->where('user_id', $id)->delete();
+            }
+            activity('settings')->withProperties(['name' => $user->email])->log('password changed by support');
+
+            return $user->email;
+        });
+        if (! $email) {
+            $this->addError('newPassword', __('This user no longer exists.'));
+
+            return;
+        }
+        AdminLog::record('client.password', $email, $this->tenant->id);   // who and for whom; never the password
+        $this->reset('showPassword', 'passwordUserId', 'passwordUser', 'newPassword');
+        $this->dispatch('toast', message: __('Password changed for :email.', ['email' => $email]));
+    }
+
     /** Empty the client's books (after a safety backup). The client's id has to be typed, so it cannot happen by a slip. */
     public function wipe(Backups $backups): void
     {
@@ -302,6 +356,22 @@ class ClientShow extends Component
         }
     }
 
+    /** Every user of the client with his role, as plain rows. */
+    private function people(): array
+    {
+        try {
+            return $this->tenant->run(function () {
+                $roles = DB::table('model_has_roles as m')->join('roles as r', 'r.id', '=', 'm.role_id')->get(['m.model_id', 'r.name'])->groupBy('model_id');
+
+                return DB::table('users')->orderBy('id')->get(['id', 'name', 'email', 'is_active', 'last_seen_at', 'created_at'])
+                    ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'active' => (bool) $u->is_active, 'seen' => $u->last_seen_at, 'created' => $u->created_at,
+                        'roles' => collect($roles[$u->id] ?? [])->pluck('name')->implode(', ')])->all();
+            });
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
     public function render()
     {
         $stats = null;
@@ -333,6 +403,7 @@ class ClientShow extends Component
             'imports' => $this->tab === 'system' ? $this->tenant->imports()->latest('id')->limit(10)->get() : collect(),
             'backups' => $this->tab === 'system' ? $this->tenant->backups()->latest('id')->limit(15)->get() : collect(),
             'tickets' => $this->tab === 'support' ? $this->tenant->tickets()->latest('last_message_at')->get() : collect(),
+            'people' => $this->tab === 'users' ? $this->people() : [],
             'logs' => $this->tab === 'support' ? AdminLog::query()->with('user')->where('tenant_id', $this->tenant->id)->latest('id')->limit(30)->get() : collect(),
             'can' => [
                 'manage' => Staff::allows($u, 'clients.manage'), 'billing' => Staff::allows($u, 'billing.view'), 'billingManage' => Staff::allows($u, 'billing.manage'),

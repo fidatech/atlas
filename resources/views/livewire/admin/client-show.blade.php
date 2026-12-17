@@ -31,7 +31,7 @@
 
     {{-- Tabs --}}
     <nav class="flex gap-1.5 overflow-x-auto pb-1">
-        @foreach (['overview' => __('Overview'), 'billing' => __('Subscription and money'), 'system' => __('Domains, imports and backups'), 'support' => __('Support and log')] as $k => $l)
+        @foreach (['overview' => __('Overview'), 'users' => __('Users'), 'billing' => __('Subscription and money'), 'system' => __('Domains, imports and backups'), 'support' => __('Support and log')] as $k => $l)
             @continue($k === 'billing' && ! $can['billing'])
             <button type="button" wire:click="$set('tab', '{{ $k }}')" class="chip h-9 px-3.5 text-[13px] whitespace-nowrap {{ $tab === $k ? 'bg-brand text-white' : 'bg-white border border-line text-ink' }}">{{ $l }}</button>
         @endforeach
@@ -109,6 +109,54 @@
                 @endif
             </div>
         </div>
+    @endif
+
+    @if ($tab === 'users')
+        <section class="card overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-divider">
+                <span class="font-extrabold">{{ __('Users of this client') }} <span class="num text-muted text-[13px] font-semibold">({{ count($people) }})</span></span>
+                <span class="text-[12px] text-muted max-sm:hidden">{{ __('They sign in at') }} <span class="num" dir="ltr">{{ $tenant->domains->first()?->domain }}/login</span></span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="t min-w-[640px]">
+                    <thead><tr><th>{{ __('Name') }}</th><th>{{ __('Email') }}</th><th>{{ __('Role') }}</th><th>{{ __('Last seen') }}</th><th>{{ __('Status') }}</th><th class="w-[150px]"></th></tr></thead>
+                    <tbody>
+                        @forelse ($people as $p)
+                            <tr wire:key="pu-{{ $p['id'] }}" class="hover:bg-[#F8FAFB]">
+                                <td class="font-bold">{{ $p['name'] }}</td>
+                                <td class="num" dir="ltr"><span class="select-all">{{ $p['email'] }}</span></td>
+                                <td>{{ $p['roles'] ?: '—' }}</td>
+                                <td class="num text-muted whitespace-nowrap" dir="ltr">{{ $p['seen'] ? substr($p['seen'], 0, 16) : '—' }}</td>
+                                <td><span class="chip {{ $p['active'] ? 'bg-credit-soft text-credit-ink' : 'bg-debit-soft text-debit-ink' }}">{{ $p['active'] ? __('Active') : __('Blocked') }}</span></td>
+                                <td class="text-end">@if ($can['manage'])<button type="button" wire:click="askPassword({{ $p['id'] }})" class="btn-soft btn-sm whitespace-nowrap">{!! icon('lock', 'w-4 h-4') !!} {{ __('Change password') }}</button>@endif</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="text-center text-muted py-10">{{ __('No users could be read.') }}</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        @if ($can['manage'])
+            <x-admin.modal show="showPassword" :title="__('Change password')">
+                <form wire:submit="savePassword" class="space-y-4" x-data="{ make() { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint32Array(12)); $wire.newPassword = Array.from(r, (n) => a[n % a.length]).join(''); } }">
+                    <p class="text-[13.5px]">{{ __('For') }}: <b dir="ltr">{{ $passwordUser }}</b></p>
+                    <div>
+                        <label class="field-label" for="new-password">{{ __('New password') }}</label>
+                        <div class="flex gap-2">
+                            <input id="new-password" x-latin wire:model="newPassword" type="text" class="input num flex-1" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" minlength="8">
+                            <button type="button" @click="make()" class="btn-ghost whitespace-nowrap">{{ __('Make one') }}</button>
+                        </div>
+                        @error('newPassword')<p class="error" role="alert">{{ $message }}</p>@enderror
+                        <p class="text-[12px] text-muted mt-1.5">{{ __('At least 8 characters. The user is signed out everywhere and signs in with this one; send it to him yourself. It is not kept or shown again.') }}</p>
+                    </div>
+                    <div class="flex gap-2 justify-end">
+                        <button type="button" wire:click="$set('showPassword', false)" class="btn-light">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn-brand" wire:loading.attr="disabled" wire:target="savePassword">{{ __('Save') }}</button>
+                    </div>
+                </form>
+            </x-admin.modal>
+        @endif
     @endif
 
     @if ($tab === 'billing')
