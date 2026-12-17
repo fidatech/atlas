@@ -21,6 +21,7 @@
     "act.client.activated": "Activated the client",
     "act.client.created": "Added a client",
     "act.client.entered": "Opened the client as owner",
+    "act.client.previewed": "Looked inside a client",
     "act.client.suspended": "Suspended the client",
     "act.client.updated": "Changed client details",
     "act.client.wiped": "Wiped a client's data",

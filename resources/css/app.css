@@ -335,3 +335,25 @@ input.date-native, input[type='date'].input, input[type='datetime-local'].input,
 input.date-native::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.3em; }
 html[dir='rtl'] input.date-native::-webkit-date-and-time-value { text-align: right; }
 input.date-native::-webkit-calendar-picker-indicator { margin: 0; padding: 4px; opacity: .65; cursor: pointer; }
+
+/* Preview of a Sarafi in the control panel: its system in a browser window, view only */
+.pv { border: 1px solid #D5DEE3; border-radius: 16px; background: #fff; box-shadow: 0 18px 44px rgba(18, 28, 45, .10); overflow: hidden; transition: opacity .15s; }
+.pv.pv-busy .pv-main { opacity: .55; }
+.pv-chrome { display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: #E6ECEF; border-bottom: 1px solid #D5DEE3; }
+.pv-dots { display: flex; gap: 6px; direction: ltr; } .pv-dots i { width: 11px; height: 11px; border-radius: 50%; background: #F26B5E; } .pv-dots i:nth-child(2) { background: #F5BD4F; } .pv-dots i:nth-child(3) { background: #5FC454; }
+.pv-url { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 9px; background: #fff; border: 1px solid #D5DEE3; font-size: 12.5px; color: #3D4C52; font-feature-settings: 'tnum'; }
+.pv-url svg { color: #15803D; flex: 0 0 auto; }
+.pv-lock { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; background: #FBF1DD; color: #8A5A0B; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.pv-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: linear-gradient(135deg, #0B3D4C, #16657C); color: #fff; }
+.pv-body { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 520px; }
+.pv-nav { background: #F6F9FA; border-inline-end: 1px solid #E4EBEE; padding: 10px 8px; }
+.pv-group { font-size: 10.5px; font-weight: 800; letter-spacing: .02em; color: #6B7A80; padding: 10px 10px 4px; }
+.pv-nav a { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 10px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #14242B; }
+.pv-nav a:hover { background: #E2EEF1; } .pv-nav a.active { background: #0E4A5C; color: #fff; }
+.pv-main { padding: 16px; min-width: 0; background: #F1F5F7; transition: opacity .15s; }
+@media (max-width: 1023px) {
+    .pv-body { grid-template-columns: minmax(0, 1fr); }
+    .pv-nav { display: flex; gap: 6px; overflow-x: auto; border-inline-end: 0; border-bottom: 1px solid #E4EBEE; padding: 8px; }
+    .pv-group { display: none; } .pv-nav a { white-space: nowrap; height: 40px; background: #fff; border: 1px solid #DCE4E8; }
+    .pv-main { padding: 12px; } .pv-lock { display: none; }
+}

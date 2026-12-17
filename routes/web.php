@@ -26,6 +26,7 @@ Route::middleware('locale')->group(function () {
         Route::middleware('staff:clients.view')->group(function () {
             Route::get('/clients', Admin\Clients::class)->name('admin.tenants');
             Route::get('/clients/{tenant}', Admin\ClientShow::class)->name('admin.clients.show');
+            Route::get('/clients/{tenant}/preview/{section?}', Admin\ClientPreview::class)->name('admin.clients.preview');
             Route::get('/sign-ups', Admin\Signups::class)->name('admin.signups');
         });
         Route::middleware('staff:clients.manage')->group(function () {
