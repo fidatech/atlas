@@ -156,9 +156,6 @@
     .menu-item.active > .menu-link { @apply bg-brand-soft text-brand; }
     .menu-item.active:not(.has-sub) > .menu-link::before { content: ''; @apply absolute -start-3 top-2 bottom-2 w-[3px] rounded-e-[3px] bg-brand; }
     /* The pages of a menu entry, as tabs at the top of the page */
-    .subnav { @apply flex gap-1 overflow-x-auto mb-4 lg:mb-5 p-1 bg-white border border-[#E6ECEF] rounded-[12px] shadow-[0_1px_2px_rgba(18,28,45,.04)]; scrollbar-width: none; }
-    .subnav-link { @apply shrink-0 h-[36px] px-3.5 rounded-[8px] inline-flex items-center text-[13px] font-semibold text-[#44535A] whitespace-nowrap transition-colors hover:bg-[#F3F7F8] hover:text-brand; }
-    .subnav-link[aria-current='page'] { @apply bg-brand text-white shadow-[0_4px_12px_-4px_rgba(14,74,92,.6)]; }
     .menu-badge { @apply min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-ink text-[10.5px] font-extrabold inline-flex items-center justify-center; }
     .menu-sub { @apply list-none p-0 mt-0.5 mb-1.5; }
     .menu-sublink { @apply relative block py-[7px] pe-3 ps-[46px] rounded-[8px] text-[13px] font-medium text-[#44535A] truncate transition-colors; }
@@ -371,3 +368,39 @@ html[dir='rtl'] .bs-table td { text-align: right; } html[dir='ltr'] .bs-table td
 .bs-table tr.bs-rate td { padding: 8px 10px; min-width: 120px; }
 .bs-table tfoot th, .bs-table tfoot td { background: #FBF1DD; font-weight: 800; padding: 16px 14px; }
 .bs-final { font-size: 24px; font-weight: 800; }
+
+/* ------------------------------------------------------------------------------------------------------------
+   Horizontal menus: one look everywhere. As a bar it sits right under the top bar and stays there while the
+   page scrolls; as a card it sits inside a page.
+   ------------------------------------------------------------------------------------------------------------ */
+.tabs { display: flex; align-items: stretch; min-width: 0; }
+.tabs-view { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; }
+.tabs-bar { height: 46px; padding-inline: 12px; background: #fff; border-top: 1px solid #EEF2F4; }
+.tabs-card { height: 48px; padding-inline: 6px; background: #fff; border: 1px solid #E6ECEF; border-radius: 12px; box-shadow: 0 1px 2px rgba(18, 28, 45, .04); }
+.tabs-title { display: none; align-items: center; gap: 8px; padding-inline-end: 14px; margin-inline-end: 10px; border-inline-end: 1px solid #E6ECEF; font-size: 12.5px; font-weight: 800; color: #0E4A5C; white-space: nowrap; }
+.tabs-title svg, .tabs-title i { width: 14px; height: 14px; font-size: 13px; opacity: .85; }
+.tabs-scroll { flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-behavior: auto; }
+.tabs-scroll::-webkit-scrollbar { display: none; }
+.tabs-link { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 13px; font-size: 13.5px; font-weight: 600; color: #4B5A61; white-space: nowrap; border-radius: 8px 8px 0 0; transition: color .12s, background-color .12s; }
+.tabs-link::after { content: ''; position: absolute; inset-inline: 10px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: transparent; transition: background-color .12s; }
+.tabs-link:hover { color: #0E4A5C; background: #F3F7F8; }
+.tabs-link:hover::after { background: #C9D8DE; }
+.tabs-link[aria-current='page'], .tabs-link[aria-selected='true'] { color: #0E4A5C; font-weight: 800; background: linear-gradient(to top, rgba(14, 74, 92, .07), rgba(14, 74, 92, 0)); }
+.tabs-link[aria-current='page']::after, .tabs-link[aria-selected='true']::after { background: #0E4A5C; }
+.tabs-link:focus-visible { outline: 2.5px solid #0E4A5C; outline-offset: -3px; }
+/* where more is hidden, the edge fades and an arrow steps through */
+.tabs-view::before, .tabs-view::after { content: ''; position: absolute; top: 0; bottom: 0; width: 44px; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 1; }
+.tabs-view::before { inset-inline-start: 0; background: linear-gradient(to right, #fff 30%, rgba(255, 255, 255, 0)); }
+.tabs-view::after { inset-inline-end: 0; background: linear-gradient(to left, #fff 30%, rgba(255, 255, 255, 0)); }
+html[dir='rtl'] .tabs-view::before { background: linear-gradient(to left, #fff 30%, rgba(255, 255, 255, 0)); }
+html[dir='rtl'] .tabs-view::after { background: linear-gradient(to right, #fff 30%, rgba(255, 255, 255, 0)); }
+.tabs-more-start .tabs-view::before, .tabs-more-end .tabs-view::after { opacity: 1; }
+.tabs-arrow { display: none; position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 1px solid #DCE4E8; color: #0E4A5C; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(18, 28, 45, .12); }
+.tabs-arrow:hover { background: #0E4A5C; color: #fff; border-color: #0E4A5C; }
+.tabs-arrow-start { inset-inline-start: 2px; } .tabs-arrow-end { inset-inline-end: 2px; }
+@media (min-width: 1024px) {
+    .tabs-bar { padding-inline: 24px; height: 48px; }
+    .tabs-title { display: inline-flex; }
+    .tabs-arrow:not([style*='display: none']) { display: inline-flex; }
+}
+@media (max-width: 1023px) { .tabs-link { padding: 0 12px; font-size: 14px; } }

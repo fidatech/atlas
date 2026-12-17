@@ -325,3 +325,26 @@ document.addEventListener('alpine:init', () => {
     document.body ? start() : document.addEventListener('DOMContentLoaded', start);
     document.addEventListener('livewire:navigated', () => { open.clear(); document.documentElement.classList.remove('dialog-open'); queue(); });
 })();
+
+
+// A horizontal menu that scrolls sideways: keeps the chosen tab in view and knows whether more is hidden on either side.
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('tabStrip', () => ({
+        start: false, end: false,
+        init() {
+            const row = this.$refs.row;
+            this.$nextTick(() => {
+                const on = row.querySelector('[aria-current="page"], [aria-selected="true"]');
+                if (on) { const r = row.getBoundingClientRect(), o = on.getBoundingClientRect(); row.scrollLeft += o.left + o.width / 2 - (r.left + r.width / 2); }
+                this.measure();
+            });
+            this._ro = new ResizeObserver(() => this.measure()); this._ro.observe(row);
+        },
+        destroy() { this._ro && this._ro.disconnect(); },
+        measure() {
+            const row = this.$refs.row, max = row.scrollWidth - row.clientWidth, x = Math.abs(row.scrollLeft);   // scrollLeft is negative in RTL
+            this.start = x > 4; this.end = x < max - 4;
+        },
+        step(n) { const row = this.$refs.row, rtl = getComputedStyle(row).direction === 'rtl'; row.scrollBy({ left: n * (rtl ? -1 : 1) * row.clientWidth * 0.7, behavior: 'smooth' }); },
+    }));
+});

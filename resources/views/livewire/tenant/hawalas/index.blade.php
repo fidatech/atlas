@@ -12,13 +12,13 @@
     </x-slot:actions>
 
     {{-- the three lists --}}
-    <div class="seg overflow-x-auto lg:w-fit" role="tablist">
+    <x-tab-strip :bar="false" :label="__('Hawala')" role="tablist">
         @foreach ($tabs as $k => $label)
-            <button type="button" wire:click="show('{{ $k }}')" class="seg-item lg:px-5" role="tab" aria-selected="{{ $tab === $k ? 'true' : 'false' }}">{{ $label }}
-                @if ($k === 'pending')<span class="ms-1.5 chip h-5 px-1.5 num {{ $pending ? 'bg-accent text-ink' : 'bg-chip text-muted' }}">{{ $pending }}</span>@endif
+            <button type="button" wire:click="show('{{ $k }}')" class="tabs-link" role="tab" aria-selected="{{ $tab === $k ? 'true' : 'false' }}">{{ $label }}
+                @if ($k === 'pending')<span class="chip h-5 px-1.5 num {{ $pending ? 'bg-accent text-ink' : 'bg-chip text-muted' }}">{{ $pending }}</span>@endif
             </button>
         @endforeach
-    </div>
+    </x-tab-strip>
 
     {{-- filters: dates, currency, saraf --}}
     <section class="card p-3 print:hidden" aria-label="{{ __('Filters') }}">
