@@ -357,3 +357,17 @@ input.date-native::-webkit-calendar-picker-indicator { margin: 0; padding: 4px; 
     .pv-group { display: none; } .pv-nav a { white-space: nowrap; height: 40px; background: #fff; border: 1px solid #DCE4E8; }
     .pv-main { padding: 12px; } .pv-lock { display: none; }
 }
+
+/* Balance sheet: a column per currency, as in the old system */
+.bs-table { width: 100%; min-width: 720px; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.bs-table th, .bs-table td { padding: 12px 14px; border-bottom: 1px solid #fff; border-inline-start: 2px solid #fff; white-space: nowrap; text-align: start; }
+html[dir='rtl'] .bs-table td { text-align: right; } html[dir='ltr'] .bs-table td { text-align: left; }
+.bs-table thead th { background: #0E4A5C; color: #fff; font-weight: 800; font-size: 13.5px; }
+.bs-table tbody th { font-weight: 700; color: #14242B; background: #EEF2F4; min-width: 170px; }
+.bs-table tbody td { background: #EEF2F4; font-weight: 800; }
+.bs-table td small { font-size: 10.5px; font-weight: 700; opacity: .7; }
+.bs-table tr.bs-total th, .bs-table tr.bs-total td { background: #C9D8DE; color: #14242B; }
+.bs-table tr.bs-total td.text-debit { color: #B91C1C; }
+.bs-table tr.bs-rate td { padding: 8px 10px; min-width: 120px; }
+.bs-table tfoot th, .bs-table tfoot td { background: #FBF1DD; font-weight: 800; padding: 16px 14px; }
+.bs-final { font-size: 24px; font-weight: 800; }
