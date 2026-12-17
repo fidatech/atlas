@@ -223,7 +223,11 @@ jobs:
           ssh server "PHP='$REMOTE_PHP' APP_DIR='$APP_DIR' bash -s" <<'SH'
           set -e
           app="$HOME/$APP_DIR"; new="$app.new"; old="$app.old"
-          rm -rf "$new" "$old"; mkdir -p "$new"
+          # Remove a folder even while a running request or the scheduler is still writing a file into it: try a few
+          # times, and if something is still left, move it out of the way so the release is never stopped by it.
+          gone() { for i in 1 2 3 4 5; do rm -rf "$1" 2>/dev/null && return 0; sleep 2; done; [ -e "$1" ] && mv "$1" "$1.left-$(date +%s)" 2>/dev/null; return 0; }
+          for left in "$app".old.left-* "$app".new.left-*; do [ -e "$left" ] && rm -rf "$left" 2>/dev/null || true; done
+          gone "$new"; gone "$old"; mkdir -p "$new"
           tar xzf "$HOME/atlas-release.tgz" -C "$new"; rm -f "$HOME/atlas-release.tgz"
           if [ -d "$app" ]; then
             if [ -f "$app/.env" ] && [ -d "$app/vendor" ]; then (cd "$app" && "$PHP" artisan down --retry=30) || true; fi
@@ -232,7 +236,7 @@ jobs:
             done
             mv "$app" "$old"
           fi
-          mv "$new" "$app"; rm -rf "$old"
+          mv "$new" "$app"; gone "$old"
           echo "Files in place."
           SH
 
