@@ -243,18 +243,29 @@ class ExportController extends Controller
     {
         $format = $this->format($format);
         $d = BalanceSheet::compute($request->query('date'));
-        $rows = [];
-        foreach ($d['rows'] as $r) {
-            $rows[] = [$r['currency']->name().' ('.$r['currency']->code.')', $r['cash'], $r['owed'], $r['owe'], $r['net'], rtrim(rtrim(number_format((float) $r['currency']->rate_to_usd, 4, '.', ''), '0'), '.'), $r['usd']];
+        $cols = [[__('Detail'), 'l', 20]];
+        $n = count($d['columns']);
+        $w = max(9, (int) floor(78 / max(1, $n)));
+        foreach ($d['columns'] as $c) {
+            $cols[] = [$c['name'].' '.$c['code'], 'r', $w];
         }
-        $sign = bccomp($d['net'], '0', 2);
+        $line = fn (string $label, string $key) => array_merge([$label], array_column($d['columns'], $key));
+        $rate = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
+        $rows = [
+            $line(__('Balance of the accounts'), 'accounts'),
+            $line(__('Unpaid hawalas'), 'pending'),
+            $line(__('Cash in the till'), 'cash'),
+            $line(__('Total of the account'), 'total'),
+            array_merge([__('Rate')], array_map(fn ($c) => $rate($c['rate']), $d['columns'])),
+            $line(__('In dollars'), 'usd'),
+        ];
+        $sign = bccomp($d['final'], '0', 2);
         $meta = [__('As of').': '.cal_date($d['day'] ?? now()),
-            __('Final balance in dollars').': '.money($d['net']).' USD ('.($sign < 0 ? __('Negative') : ($sign > 0 ? __('Positive') : '0')).')',
-            __('Balance = cash + owed to us − we owe. The dollar value uses today\'s rates.')];
+            __('Final balance in dollars').': '.money($d['final']).' USD ('.($sign < 0 ? __('Negative') : __('Positive')).')',
+            __('Total = balance of accounts + unpaid hawalas − cash. In dollars = total ÷ rate.')];
 
-        return $this->table($format, __('Balance sheet'), $meta, [
-            [__('Currency'), 'l', 22], [__('Cash in the till'), 'r', 14], [__('Owed to us'), 'r', 14], [__('We owe'), 'r', 14], [__('Balance'), 'r', 14], [__('Rate'), 'r', 8], [__('Balance').' USD', 'r', 14],
-        ], $rows, [__('Total').' USD', $d['cash'], $d['owed'], $d['owe'], '', '', $d['net']], [1, 2, 3, 4, 5, 6], true, [2 => 'debit', 3 => 'credit', 4 => 'signed', 6 => 'signed']);
+        return $this->table($format, __('Balance sheet'), $meta, $cols, $rows,
+            array_merge([__('Final balance in dollars'), $d['final']], array_fill(0, max(0, $n - 1), '')), range(1, max(1, $n)), true, array_fill(1, max(1, $n), 'signed'));
     }
 
     public function usdBalances(Request $request, string $format): Response

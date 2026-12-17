@@ -1,70 +1,57 @@
 @php
-    $tone = fn ($v) => bccomp((string) $v, '0', 2) > 0 ? 'text-credit' : (bccomp((string) $v, '0', 2) < 0 ? 'text-debit' : 'text-muted');
-    $sign = bccomp($net, '0', 2);
     $q = array_filter(['date' => $day]);
+    $plain = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
+    $js = collect($columns)->map(fn ($c) => ['code' => $c['code'], 'total' => (float) $c['total'], 'rate' => $plain($c['rate']), 'saved' => $plain($c['rate'])])->values();
 @endphp
-<div class="space-y-3 lg:space-y-4">
+<div class="space-y-3 lg:space-y-4" wire:key="bs-{{ $day ?? 'now' }}-{{ md5(json_encode($columns)) }}"
+     x-data="{
+        cols: @js($js),
+        fmt(v, d = 2) { return new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v); },
+        usd(c) { const r = parseFloat(c.rate); return r > 0 ? c.total / r : 0; },
+        get final() { return this.cols.reduce((s, c) => s + this.usd(c), 0); },
+        get changed() { return this.cols.some((c) => String(c.rate) !== String(c.saved)); },
+        reset() { this.cols.forEach((c) => { c.rate = c.saved; }); },
+     }">
     <div class="flex flex-wrap items-center gap-2 print:hidden">
         <label class="flex items-center gap-2"><span class="text-[13px] font-bold text-muted">{{ __('As of') }}</span><x-date-input model="date" live class="w-auto" /></label>
         @if ($day)<button type="button" wire:click="$set('date', '')" class="btn-ghost btn-sm">{{ __('Now') }}</button>@endif
         <span class="ms-auto"><x-export-menu :pdf="route('export.balance-sheet', ['format' => 'pdf'] + $q)" :excel="route('export.balance-sheet', ['format' => 'xlsx'] + $q)" /></span>
     </div>
 
-    {{-- the one final figure --}}
-    <section class="rounded-[22px] p-5 text-white {{ $sign < 0 ? 'bg-debit' : ($sign > 0 ? 'bg-credit' : 'bg-brand') }}" wire:loading.class="opacity-60" aria-live="polite">
-        <div class="text-[13px] text-white/85 font-semibold">{{ __('Final balance in dollars') }} · {{ $day ? cal_date($day) : __('Now') }}</div>
-        <div class="num font-extrabold text-[34px] leading-tight mt-1" dir="ltr">{{ $sign < 0 ? '−' : ($sign > 0 ? '+' : '') }}{{ money(ltrim($net, '-')) }} <span class="text-[16px] opacity-85">USD</span></div>
-        <div class="text-[13px] text-white/90 mt-1">{{ $sign < 0 ? __('Negative: the Sarafi owes more than it has.') : ($sign > 0 ? __('Positive: the Sarafi has more than it owes.') : __('Even: what it has equals what it owes.')) }}</div>
-    </section>
-
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-3" wire:loading.class="opacity-60">
-        @foreach ([[__('Cash in the till'), $cash, ''], [__('Owed to us'), $owed, 'text-debit'], [__('We owe'), $owe, 'text-credit'], [__('Accounts only (without cash)'), $accounts, $tone($accounts)]] as [$t, $v, $cls])
-            <div class="card p-3.5"><div class="text-[12px] text-muted font-semibold">{{ $t }}</div>
-                <div class="num font-extrabold text-[19px] mt-0.5 {{ $cls }}" dir="ltr">{{ money($v) }} <span class="text-[11.5px] text-muted font-bold">USD</span></div></div>
-        @endforeach
-    </section>
-
     <section class="card overflow-hidden" wire:loading.class="opacity-60">
-        <div class="card-header py-3!"><div><h2 class="card-title">{{ __('Balance of each currency') }}</h2>
-            <p class="card-subtitle">{{ __('Balance = cash + owed to us − we owe. The dollar value uses today\'s rates.') }}</p></div></div>
-        @if ($rows->isEmpty())
+        <div class="card-header py-3!"><div><h2 class="card-title">{{ __('Balance sheet') }} <span class="text-muted text-[13px] font-semibold">· {{ $day ? cal_date($day) : __('Now') }}</span></h2>
+            <p class="card-subtitle">{{ __('Total = balance of accounts + unpaid hawalas − cash. In dollars = total ÷ rate.') }}</p></div></div>
+        @if (! $columns)
             <div class="px-4 py-14 text-center text-muted">{{ __('Nothing has been entered yet.') }}</div>
         @else
             <div class="overflow-x-auto">
-                <table class="t min-w-[720px]">
-                    <thead><tr><th>{{ __('Currency') }}</th><th class="text-end">{{ __('Cash in the till') }}</th><th class="text-end">{{ __('Owed to us') }}</th><th class="text-end">{{ __('We owe') }}</th>
-                        <th class="text-end">{{ __('Balance') }}</th><th class="text-end">{{ __('Rate') }}</th><th class="text-end">{{ __('Balance') }} USD</th></tr></thead>
+                <table class="bs-table">
+                    <thead><tr><th scope="col">{{ __('Detail') }}</th>@foreach ($columns as $c)<th scope="col">{{ $c['name'] }} <span class="num opacity-75 text-[11.5px]">{{ $c['code'] }}</span></th>@endforeach</tr></thead>
                     <tbody>
-                        @foreach ($rows as $r)
-                            <tr class="hover:bg-[#F8FAFB]">
-                                <td><span class="font-bold">{{ $r['currency']->name() }}</span> <span class="text-muted num text-[12px]">{{ $r['currency']->code }}</span></td>
-                                <td class="text-end num font-bold {{ bccomp($r['cash'], '0', 4) < 0 ? 'text-debit' : '' }}" dir="ltr">{{ bccomp($r['cash'], '0', 4) ? money($r['cash']) : '-' }}</td>
-                                <td class="text-end num font-bold text-debit" dir="ltr">{{ bccomp($r['owed'], '0', 4) ? money($r['owed']) : '-' }}</td>
-                                <td class="text-end num font-bold text-credit" dir="ltr">{{ bccomp($r['owe'], '0', 4) ? money($r['owe']) : '-' }}</td>
-                                <td class="text-end num font-extrabold {{ $tone($r['net']) }}" dir="ltr">{{ money($r['net']) }}</td>
-                                <td class="text-end num text-muted" dir="ltr">{{ rtrim(rtrim(number_format((float) $r['currency']->rate_to_usd, 4), '0'), '.') }}</td>
-                                <td class="text-end num font-extrabold {{ $tone($r['usd']) }}" dir="ltr">{{ money($r['usd']) }}</td>
-                            </tr>
-                        @endforeach
+                        <tr><th scope="row">{{ __('Balance of the accounts') }}</th>
+                            @foreach ($columns as $c)<td class="num {{ (float) $c['accounts'] < 0 ? 'text-debit' : 'text-credit' }}" dir="ltr">{{ money($c['accounts'], 0) }} <small>{{ $c['code'] }}</small></td>@endforeach</tr>
+                        <tr><th scope="row">{{ __('Unpaid hawalas') }}</th>
+                            @foreach ($columns as $c)<td class="num text-credit" dir="ltr">{{ money($c['pending'], 0) }} <small>{{ $c['code'] }}</small></td>@endforeach</tr>
+                        <tr><th scope="row">{{ __('Cash in the till') }}</th>
+                            @foreach ($columns as $c)<td class="num text-debit" dir="ltr">{{ money($c['cash'], 0) }} <small>{{ $c['code'] }}</small></td>@endforeach</tr>
+                        <tr class="bs-total"><th scope="row">{{ __('Total of the account') }}</th>
+                            @foreach ($columns as $c)<td class="num {{ (float) $c['total'] < 0 ? 'text-debit' : '' }}" dir="ltr">{{ money($c['total'], 0) }} <small>{{ $c['code'] }}</small></td>@endforeach</tr>
+                        <tr class="bs-rate"><th scope="row">{{ __('Rate') }}<span class="block text-[11.5px] font-semibold text-debit">({{ __('currency divided by the dollar') }})</span></th>
+                            <template x-for="(c, i) in cols" :key="c.code">
+                                <td><input type="text" inputmode="decimal" x-latin x-model="c.rate" class="input num text-end h-10" dir="ltr" :aria-label="@js(__('Rate')) + ' ' + c.code" :class="String(c.rate) !== String(c.saved) && 'ring-2 ring-accent'"></td>
+                            </template></tr>
+                        <tr class="bs-total"><th scope="row">{{ __('In dollars') }}</th>
+                            <template x-for="c in cols" :key="c.code"><td class="num" dir="ltr" :class="usd(c) < 0 && 'text-debit'" x-text="fmt(usd(c))"></td></template></tr>
                     </tbody>
-                    <tfoot><tr class="font-extrabold bg-[#F6F9FA]">
-                        <td>{{ __('Total') }} USD</td>
-                        <td class="text-end num" dir="ltr">{{ money($cash) }}</td><td class="text-end num text-debit" dir="ltr">{{ money($owed) }}</td><td class="text-end num text-credit" dir="ltr">{{ money($owe) }}</td>
-                        <td></td><td></td><td class="text-end num text-[15.5px] {{ $tone($net) }}" dir="ltr">{{ money($net) }}</td>
-                    </tr></tfoot>
+                    <tfoot><tr><th scope="row">{{ __('Final balance in dollars') }}</th>
+                        <td colspan="{{ count($columns) }}" class="num" dir="ltr" aria-live="polite"><span class="bs-final" :class="final < 0 ? 'text-debit' : 'text-credit'" x-text="fmt(final)">{{ money($final) }}</span> <small class="text-muted font-bold">USD</small>
+                            <span class="chip ms-2" :class="final < 0 ? 'bg-debit-soft text-debit-ink' : 'bg-credit-soft text-credit-ink'" x-text="final < 0 ? @js(__('Negative')) : @js(__('Positive'))"></span></td></tr></tfoot>
                 </table>
             </div>
+            <div class="flex flex-wrap items-center gap-2 px-4 py-2.5 border-t border-divider text-[12.5px] text-muted print:hidden">
+                <span>{{ __('Change a rate to see the sheet at that rate. It is only for this page; the saved rates stay as they are.') }}</span>
+                <button type="button" x-show="changed" x-cloak @click="reset()" class="btn-ghost btn-sm ms-auto">{!! icon('undo', 'w-4 h-4') !!} {{ __('Back to the saved rates') }}</button>
+            </div>
         @endif
-    </section>
-
-    <section class="card overflow-hidden" wire:loading.class="opacity-60">
-        <div class="card-header py-3!"><h2 class="card-title">{{ __('By kind of account, in dollars') }}</h2></div>
-        <div class="grid grid-cols-2 lg:grid-cols-4 divide-x divide-divider rtl:divide-x-reverse">
-            @foreach (['cash' => __('Cash'), 'customer' => __('Customers'), 'saraf' => __('Sarafs'), 'bank' => __('Banks')] as $k => $t)
-                <div class="p-4"><div class="text-[12px] text-muted font-semibold">{{ $t }}</div>
-                    <div class="num font-extrabold text-[18px] mt-0.5 {{ $tone($types[$k]) }}" dir="ltr">{{ money($types[$k]) }}</div>
-                    <div class="text-[11.5px] text-muted">{{ bccomp($types[$k], '0', 2) < 0 ? __('we owe them') : (bccomp($types[$k], '0', 2) > 0 ? ($k === 'cash' ? __('in hand') : __('they owe us')) : '') }}</div></div>
-            @endforeach
-        </div>
     </section>
 </div>

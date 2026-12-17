@@ -738,41 +738,46 @@ class TenantPagesTest extends TestCase
         $this->get($this->base.'/hawalas?tab=in')->assertOk()->assertSee(__('Received hawalas'))->assertSee('Paid-Receiver')->assertDontSee('Gul');
     }
 
-    public function test_the_balance_sheet_ends_in_one_dollar_figure_that_is_positive_or_negative(): void
+    public function test_the_balance_sheet_is_laid_out_like_the_old_system(): void
     {
         $d = $this->client->run(function () {
             $this->actingAs(User::where('email', 'owner@test.af')->first());
-            $now = BalanceSheet::compute();
-            // the same sheet, worked out from the lines for today, must agree with the running totals
-            $today = BalanceSheet::compute(now()->toDateString());
-            $this->assertSame(0, bccomp($now['net'], $today['net'], 2));
-            // balance = cash + owed to us - we owe, per currency and in total
-            foreach ($now['rows'] as $r) {
-                $this->assertSame(0, bccomp($r['net'], bcsub(bcadd($r['cash'], $r['owed'], 4), $r['owe'], 4), 4));
+            $sheet = fn (?string $date = null) => BalanceSheet::compute($date);
+            $col = fn (array $s, string $code) => collect($s['columns'])->firstWhere('code', $code);
+            $now = $sheet();
+            // the same sheet worked out from the lines for today agrees with the running totals
+            $this->assertSame(0, bccomp($now['final'], $sheet(now()->toDateString())['final'], 2));
+            $this->assertSame([], $sheet('2001-01-01')['columns']);
+            // total = accounts + unpaid hawalas - cash, in every currency; the final figure is the totals in dollars
+            $final = '0';
+            foreach ($now['columns'] as $c) {
+                $this->assertSame(0, bccomp($c['total'], bcsub(bcadd($c['accounts'], $c['pending'], 4), $c['cash'], 4), 4));
+                $final = bcadd($final, $c['usd'], 4);
             }
-            $this->assertSame(0, bccomp($now['net'], bcsub(bcadd($now['cash'], $now['owed'], 4), $now['owe'], 4), 2));
-            // before anything was entered the sheet is empty
-            $this->assertTrue(BalanceSheet::compute('2001-01-01')['rows']->isEmpty());
+            $this->assertSame(0, bccomp($final, $now['final'], 2));
 
-            // taking 5,000 dollars from a customer in cash leaves the final figure where it was; an expense lowers it
             $p = app(Posting::class);
             $usd = Currency::where('code', 'USD')->first();
+            $before = $col($now, 'USD');
+            // a customer leaves 5,000 dollars in cash: accounts and cash both go up, the total stays
             $p->entry(Account::where('name', 'Kamal')->first(), $usd, '5000', 'credit', true, 'deposit');
-            $after = BalanceSheet::compute();
-            $this->assertSame(0, bccomp($now['net'], $after['net'], 2));
-            $this->assertSame(0, bccomp(bcadd($now['owe'], '5000', 4), $after['owe'], 2));
+            $a = $col($sheet(), 'USD');
+            $this->assertSame(0, bccomp(bcadd($before['accounts'], '5000', 4), $a['accounts'], 2));
+            $this->assertSame(0, bccomp(bcadd($before['cash'], '5000', 4), $a['cash'], 2));
+            $this->assertSame(0, bccomp($before['total'], $a['total'], 2));
+            // an incoming hawala that is not paid yet is counted on its own line
+            $p->hawalaIn(Account::system(Account::CASH), $usd, '700', '0', ['receiver_name' => 'Waiting']);
+            $b = $col($sheet(), 'USD');
+            $this->assertSame(0, bccomp(bcadd($a['pending'], '700', 4), $b['pending'], 2));
+            $this->assertSame(0, bccomp(bcadd($a['total'], '700', 4), $b['total'], 2));
 
-            $p->expense(Account::where('type', 'expense')->firstOrFail(), $usd, '1000000', 'rent for the test');
-            $low = BalanceSheet::compute();
-            $this->assertSame(0, bccomp(bcsub($after['net'], '1000000', 4), $low['net'], 2));
-            $this->assertSame(-1, bccomp($low['net'], '0', 2));
-
-            return $low;
+            return $sheet();
         });
         auth()->forgetGuards();
         $this->as('owner@test.af');
-        $this->get($this->base.'/reports/balance-sheet')->assertOk()->assertSee(__('Final balance in dollars'))->assertSee(money(ltrim($d['net'], '-')))
-            ->assertSee([-1 => __('Negative: the Sarafi owes more than it has.'), 0 => __('Even: what it has equals what it owes.'), 1 => __('Positive: the Sarafi has more than it owes.')][bccomp($d['net'], '0', 2)]);
+        $this->get($this->base.'/reports/balance-sheet')->assertOk()
+            ->assertSeeInOrder([__('Balance of the accounts'), __('Unpaid hawalas'), __('Cash in the till'), __('Total of the account'), __('Rate'), __('In dollars'), __('Final balance in dollars')])
+            ->assertSee(money($d['final']))->assertSee('x-model="c.rate"', false);
         $this->get($this->base.'/reports')->assertOk()->assertSee(__('Balance sheet'));
         $this->get($this->base.'/export/balance-sheet.xlsx')->assertOk();
         $this->assertStringStartsWith('%PDF', $this->get($this->base.'/export/balance-sheet.pdf')->assertOk()->getContent());
