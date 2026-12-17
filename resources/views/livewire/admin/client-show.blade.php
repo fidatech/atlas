@@ -1,6 +1,7 @@
 @php $methods = \App\Models\Central\Payment::METHODS; @endphp
 <div class="space-y-4">
     <x-slot:actions>
+        <a href="{{ route('admin.clients.preview', $tenant) }}" wire:navigate class="btn-soft btn-sm h-10" title="{{ __('Look inside this Sarafi without signing in; nothing can be changed') }}">{!! icon('eye', 'w-4 h-4') !!} {{ __('Preview') }}</a>
         @if ($can['enter'])
             <form method="POST" action="{{ route('admin.clients.enter', $tenant) }}" target="_blank">@csrf
                 <button class="btn-ghost btn-sm h-10" title="{{ __('Opens their system as the owner, in a new tab') }}">{!! icon('lock', 'w-4 h-4') !!} {{ __('Open as owner') }}</button>

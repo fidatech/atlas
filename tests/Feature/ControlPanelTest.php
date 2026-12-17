@@ -7,6 +7,7 @@ use App\Livewire\Admin\Sellers;
 use App\Livewire\Reseller\Home as ResellerHome;
 use App\Livewire\Tenant\Support;
 use App\Models\Account;
+use App\Models\Central\AdminLog;
 use App\Models\Central\Announcement;
 use App\Models\Central\Invoice;
 use App\Models\Central\Payment;
@@ -16,6 +17,7 @@ use App\Models\Central\Ticket;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\Central\Billing;
+use App\Support\Central\Staff;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -191,5 +193,33 @@ class ControlPanelTest extends TestCase
             @unlink(storage_path('app/backups/'.$b->file));
             $b->delete();
         }
+    }
+
+    public function test_staff_preview_a_sarafi_in_a_view_only_window(): void
+    {
+        $this->artisan('atlas:demo', ['tenant' => 'phpunit_cp', '--days' => 3])->assertSuccessful();
+        $name = $this->client->run(fn () => Account::query()->where('type', 'customer')->where('is_system', false)->value('name'));
+        $before = $this->client->run(fn () => DB::table('transactions')->count());
+        $this->actingAs($this->owner);
+        $base = 'http://localhost/admin/clients/phpunit_cp';
+        $this->get($base)->assertOk()->assertSee('/preview', false);
+        $this->get($base.'/preview')->assertOk()->assertSee(__('View only'))->assertSee('phpunit_cp.localhost')->assertSee(__('Balances by currency'));
+        $this->get($base.'/preview/accounts')->assertOk()->assertSee($name);
+        foreach (['cash', 'transactions', 'exchanges', 'hawalas', 'expenses', 'users', 'activity'] as $section) {
+            $this->get($base.'/preview/'.$section)->assertOk()->assertSee('phpunit_cp.localhost');
+        }
+        $this->get($base.'/preview/users')->assertSee('demo@fidaerp.com');
+        $this->get($base.'/preview/accounts?q=no-such-person-zz')->assertOk()->assertDontSee($name);
+        // looking changes nothing, leaves the client's database, and is written down
+        $this->assertFalse(tenancy()->initialized);
+        $this->client->run(fn () => $this->assertSame($before, DB::table('transactions')->count()));
+        $this->assertTrue(AdminLog::query()->where('tenant_id', 'phpunit_cp')->where('action', 'client.previewed')->exists());
+        AdminLog::query()->where('tenant_id', 'phpunit_cp')->delete();
+
+        // staff without the right to see clients cannot look
+        $help = User::query()->updateOrCreate(['email' => 'help@fida.af'], ['name' => 'Help', 'password' => 'secret123', 'is_active' => true]);
+        $help->forceFill(['staff_role' => 'support'])->save();
+        $ok = Staff::allows($help, 'clients.view');
+        $this->actingAs($help)->get($base.'/preview')->assertStatus($ok ? 200 : 403);
     }
 }
