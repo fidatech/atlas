@@ -28,7 +28,7 @@
     <div x-cloak x-show="open" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="entry-title">
         <div class="absolute inset-0 bg-ink/50" @click="open = false"></div>
         {{-- a complete entry closes at once and is saved behind; if the server refuses it, the dialog comes back with the reason --}}
-        <form wire:submit="save" @submit="if (!editing && account && num(amount) > 0 && (mode !== 'transfer' || to)) { open = false; $dispatch('toast', { message: @js(__('Saving…')) }) }" class="relative w-full sm:max-w-[560px] max-h-[94dvh] flex flex-col bg-white rounded-t-[18px] sm:rounded-[16px] shadow-[0_20px_50px_rgba(18,28,45,.28)] overflow-hidden">
+        <form wire:submit="save" @submit="if (!editing && account && num(amount) > 0 && (mode !== 'transfer' || to)) { open = false; $dispatch('toast', { message: @js(__('Saving…')) }) }" class="relative w-full sm:max-w-[440px] max-h-[94dvh] flex flex-col bg-white rounded-t-[18px] sm:rounded-[16px] shadow-[0_20px_50px_rgba(18,28,45,.28)] overflow-hidden">
             <div class="bg-gradient-to-br text-white px-5 py-4 flex items-center gap-3.5 relative overflow-hidden"
                  :class="{ 'from-[#126A33] to-[#1E9A4E]': tone === 'credit', 'from-[#B91C1C] to-[#EF4444]': tone === 'debit', 'from-[#0B3D4C] to-[#16657C]': tone === 'brand' }">
                 <svg class="absolute -top-10 -end-8 w-36 h-36 opacity-[.14]" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#fff" stroke-width="14"/></svg>
