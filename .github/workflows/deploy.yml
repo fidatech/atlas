@@ -181,6 +181,10 @@ jobs:
             echo "Backed up files ($(du -h "$bk/files.tgz" | cut -f1))"
             find "$HOME/public_html" -mindepth 1 -maxdepth 1 ! -name .well-known ! -name cgi-bin -exec rm -rf {} +
             for it in $items; do rm -rf "${HOME:?}/$it"; echo "Removed $it"; done
+            # the website folder pointed into the app that is gone now: leave a real, empty folder as on a new account
+            if [ -L "$HOME/public_html" ]; then rm -f "$HOME/public_html"; mkdir -p "$HOME/public_html"; chmod 750 "$HOME/public_html"; echo "public_html is an empty folder again"; fi
+            # the API token the app used
+            uapi --output=json Tokens revoke name=atlas >/dev/null 2>&1 && echo "Removed the API token of the app" || true
           else
             echo "fidaerp.com is not the main domain ($MAIN): only its own folder is cleaned."
             case "$DOCROOT" in "$HOME"/?*) ;; *) echo "Unexpected folder $DOCROOT"; exit 1 ;; esac
