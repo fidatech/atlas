@@ -81,11 +81,12 @@ jobs:
           cd "$HOME/$APP_DIR"
           rm -f public/move-data.bin public/move-key.bin
           # every address here goes to the same address on the new domain (not permanent: this domain gets another system later)
-          if ! grep -q 'moved to the new domain' public/.htaccess; then
-            cp public/.htaccess storage/app/htaccess-before-move
-            esc=$(printf '%s' "$DOMAIN" | sed 's/\./\\\\./g')
+          [ -f storage/app/htaccess-before-move ] || cp public/.htaccess storage/app/htaccess-before-move
+          if true; then
+            esc=$(printf '%s' "$DOMAIN" | sed 's/[.]/[.]/g')
             { printf '# moved to the new domain\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteCond %%{REQUEST_URI} !^/\\.well-known/\nRewriteCond %%{HTTP_HOST} ^(?:www\\.)?%s$ [NC]\nRewriteRule ^(.*)$ https://%s/$1 [R=302,L]\nRewriteCond %%{REQUEST_URI} !^/\\.well-known/\nRewriteCond %%{HTTP_HOST} ^([a-z0-9-]+)\\.%s$ [NC]\nRewriteRule ^(.*)$ https://%%1.%s/$1 [R=302,L]\n</IfModule>\n\n' "$esc" "$TO" "$esc" "$TO"; cat storage/app/htaccess-before-move; } > public/.htaccess
           fi
+          echo "Rules written: $(grep -c 'RewriteRule .*R=302' public/.htaccess) redirects, host pattern has $(grep -c "\[\.\]" public/.htaccess) lines."
           echo "The file is removed and the addresses are sent on. The data on this server is untouched."
           SH
           for u in "https://$DOMAIN/" "https://demo.$DOMAIN/login"; do echo "$u → $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$u")"; done
