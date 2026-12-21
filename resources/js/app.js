@@ -348,3 +348,51 @@ document.addEventListener('alpine:init', () => {
         step(n) { const row = this.$refs.row, rtl = getComputedStyle(row).direction === 'rtl'; row.scrollBy({ left: n * (rtl ? -1 : 1) * row.clientWidth * 0.7, behavior: 'smooth' }); },
     }));
 });
+
+
+// One box for a date (and time): a small calendar in the user's calendar that opens under the box. The panel is
+// placed against the screen, not the form, so a dialog that scrolls never cuts it off.
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('datePick', (cal, model, withTime, opts = {}) => ({
+        value: model, open: false, vy: 0, vm: 0, hh: '00', mm: '00', place: '', months: opts.months || [],
+        init() {
+            this.read();
+            this.$watch('value', () => this.read());
+            this._move = () => { if (this.open) this.position(); };
+            window.addEventListener('resize', this._move); window.addEventListener('scroll', this._move, true);
+        },
+        destroy() { window.removeEventListener('resize', this._move); window.removeEventListener('scroll', this._move, true); },
+        get day() { return this.value ? String(this.value).slice(0, 10) : ''; },
+        today() { return isoDate(new Date()); },
+        read() {
+            const v = String(this.value || '');
+            if (withTime && v.length >= 16) { this.hh = v.slice(11, 13); this.mm = v.slice(14, 16); }
+            const [y, m] = calOf(cal, this.day || this.today()); this.vy = y; this.vm = m;
+        },
+        get label() {
+            if (!this.day) return '';
+            const [y, m, d] = calOf(cal, this.day), p = (n) => String(n).padStart(2, '0');
+            return y + '-' + p(m) + '-' + p(d) + (withTime ? '  ' + this.hh + ':' + this.mm : '');
+        },
+        toggle() { this.open = !this.open; if (this.open) { this.read(); this.$nextTick(() => this.position()); } },
+        position() {
+            if (window.innerWidth < 640) { this.place = ''; return; }          // on a phone it is a sheet at the bottom (CSS)
+            const b = this.$refs.box.getBoundingClientRect(), w = 300, h = this.$refs.panel.offsetHeight || 380;
+            let left = getComputedStyle(this.$el).direction === 'rtl' ? b.right - w : b.left;
+            left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+            const below = window.innerHeight - b.bottom, top = below >= h + 12 || below >= b.top ? Math.min(b.bottom + 6, window.innerHeight - h - 8) : Math.max(8, b.top - h - 6);
+            this.place = 'left:' + left + 'px;top:' + Math.max(8, top) + 'px;width:' + w + 'px';
+        },
+        step(n) { let m = this.vm + n, y = this.vy; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } this.vy = y; this.vm = m; },
+        cells() {
+            const first = new Date(isoOf(cal, this.vy, this.vm, 1) + 'T12:00:00'), lead = (first.getDay() + 1) % 7, out = [];
+            for (let i = 0; i < lead; i++) out.push(null);
+            for (let d = 1, n = monthLength(cal, this.vy, this.vm); d <= n; d++) out.push({ d, iso: isoOf(cal, this.vy, this.vm, d) });
+            return out;
+        },
+        pick(iso) { this.value = withTime ? iso + 'T' + this.hh + ':' + this.mm : iso; if (!withTime) { this.open = false; this.$refs.box.focus(); } },
+        write() { if (this.day) this.value = this.day + 'T' + this.hh + ':' + this.mm; },
+        now() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); this.hh = p(d.getHours()); this.mm = p(d.getMinutes()); this.value = isoDate(d) + 'T' + this.hh + ':' + this.mm; },
+        clear() { this.value = ''; this.open = false; },
+    }));
+});

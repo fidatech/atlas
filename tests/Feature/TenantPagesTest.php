@@ -560,7 +560,7 @@ class TenantPagesTest extends TestCase
         $this->as('owner@test.af');
         $shamsi = Cal::format($today, false, 'shamsi');
         $this->get($this->base.'/journal')->assertOk()->assertSee($shamsi)->assertSee("dateRange('shamsi'", false)->assertDontSee('type="date"', false);
-        $this->get($this->base.'/entry?side=credit')->assertOk()->assertSee('calDate(', false);
+        $this->get($this->base.'/entry?side=credit')->assertOk()->assertSee("datePick('shamsi'", false)->assertDontSee('datetime-local', false);
         Cal::forget();
     }
 
