@@ -167,7 +167,10 @@ jobs:
             done
             # 2. subdomains and addon domains (their folders are backed up with the files below)
             for sub in $(uapi --output=json DomainInfo list_domains | J '$d = json_decode(stream_get_contents(STDIN), true)["result"]["data"] ?? []; foreach ($d["sub_domains"] ?? [] as $s) echo $s, "\n";'); do
-              cpapi2 --output=json SubDomain delsubdomain domain="$sub" >/dev/null 2>&1 && echo "Removed subdomain $sub" || echo "Could not remove subdomain $sub"
+              # cpapi2 is not always on the PATH of a non-login shell, and it answers 0 even when it refuses: read its answer
+              api2=$(command -v cpapi2 || echo /usr/local/cpanel/bin/cpapi2)
+              out=$("$api2" --output=json SubDomain delsubdomain domain="$sub" 2>&1 || true)
+              if printf '%s' "$out" | grep -q '"result":1'; then echo "Removed subdomain $sub"; else echo "Could not remove subdomain $sub: $(printf '%s' "$out" | tr -d '\n' | grep -o '"reason":"[^"]*"' | head -1 | cut -c1-120)"; fi
             done
             for addon in $(uapi --output=json DomainInfo list_domains | J '$d = json_decode(stream_get_contents(STDIN), true)["result"]["data"] ?? []; foreach ($d["addon_domains"] ?? [] as $s) echo $s, "\n";'); do
               echo "Addon domain left in place (remove it in cPanel if you want): $addon"
