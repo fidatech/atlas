@@ -1,7 +1,9 @@
 {{-- Many credits and debits of one date. The rows are kept in the browser, so adding and filling them is instant. --}}
 <div x-data="{
         open: $wire.entangle('open'), rows: $wire.entangle('rows'), errors: $wire.entangle('rowErrors'), cash: $wire.entangle('cash'), def: {{ (int) $currencies->first()?->id }},
-        blank(like) { return { key: Math.random().toString(36).slice(2, 9), account: null, side: like?.side || 'credit', amount: '', currency: like?.currency || this.def, description: '' } },
+        blank(like) { return { key: Math.random().toString(36).slice(2, 9), account: null, side: like?.side || 'credit', amount: '', currency: like?.currency || this.def, cash: like ? like.cash !== false : this.cash, description: '' } },
+        all(v) { this.cash = v; this.rows.forEach((r) => { r.cash = v; }) },
+        get mixed() { return this.rows.some((r) => (r.cash !== false) !== (this.rows[0].cash !== false)) },
         show() { if (!this.rows.length) this.rows = [this.blank(), this.blank()]; this.errors = {}; this.open = true; this.focusLast(0) },
         add() { if (this.rows.length < 100) { this.rows.push(this.blank(this.rows[this.rows.length - 1])); this.focusLast(this.rows.length - 1) } },
         remove(i) { this.rows.splice(i, 1); if (!this.rows.length) this.rows.push(this.blank()); this.errors = {} },
@@ -24,16 +26,19 @@
                 <label class="flex items-center gap-2.5 font-bold text-[13.5px]">{{ __('Date') }}
                     <x-date-input model="date" :clear="false" class="w-auto" />
                 </label>
-                <label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer">
-                    <input type="checkbox" x-model="cash" class="w-4 h-4 accent-[#0E4A5C]"> {{ __('Through the cash (the till changes)') }}
-                </label>
+                {{-- sets every row at once; each row can still be changed on its own --}}
+                <div class="flex items-center gap-2 text-[13px] font-semibold" role="group" aria-label="{{ __('All rows') }}">
+                    <span class="text-muted">{{ __('All rows') }}:</span>
+                    <button type="button" @click="all(true)" class="cash-all" :class="!mixed && rows[0]?.cash !== false && 'on'">{{ __('Through the cash') }}</button>
+                    <button type="button" @click="all(false)" class="cash-all" :class="!mixed && rows[0]?.cash === false && 'on'">{{ __('Without the cash') }}</button>
+                </div>
                 @error('date')<p class="error mt-0!" role="alert">{{ $message }}</p>@enderror
                 @error('rows')<p class="error mt-0!" role="alert">{{ $message }}</p>@enderror
             </div>
 
             <div class="dlg-body overflow-y-auto p-3 sm:p-5 min-h-[260px]">
                 <div class="multi-grid max-lg:hidden px-2 pb-1.5 text-[12px] font-bold text-muted">
-                    <span>#</span><span>{{ __('Account') }}</span><span>{{ __('Type') }}</span><span>{{ __('Amount') }}</span><span>{{ __('Currency') }}</span><span>{{ __('Description') }}</span><span></span>
+                    <span>#</span><span>{{ __('Account') }}</span><span>{{ __('Type') }}</span><span>{{ __('Amount') }}</span><span>{{ __('Currency') }}</span><span>{{ __('Cash') }}</span><span>{{ __('Description') }}</span><span></span>
                 </div>
                 <div class="space-y-2" wire:ignore>
                     <template x-for="(row, i) in rows" :key="row.key">
@@ -49,6 +54,11 @@
                                 <select x-model.number="row.currency" class="select num" aria-label="{{ __('Currency') }}">
                                     @foreach ($currencies as $c)<option value="{{ $c->id }}">{{ $c->code }}</option>@endforeach
                                 </select>
+                                {{-- does this row go through the till? one choice per row --}}
+                                <div class="cash-radio max-lg:col-span-3" role="radiogroup" aria-label="{{ __('Cash') }}">
+                                    <label :class="row.cash !== false && 'on'"><input type="radio" :name="'cash-' + row.key" :checked="row.cash !== false" @change="row.cash = true"><span>{{ __('Cash') }}</span></label>
+                                    <label :class="row.cash === false && 'on off'"><input type="radio" :name="'cash-' + row.key" :checked="row.cash === false" @change="row.cash = false"><span>{{ __('No cash') }}</span></label>
+                                </div>
                                 <input x-model="row.description" class="input max-lg:col-span-3" placeholder="{{ __('Description') }}" aria-label="{{ __('Description') }}"
                                        @keydown.tab="if (!$event.shiftKey && i === rows.length - 1) { $event.preventDefault(); add() }">
                                 <div class="flex gap-1 justify-end max-lg:col-span-3">
