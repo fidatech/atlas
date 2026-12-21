@@ -1,0 +1,91 @@
+name: move-out
+
+# One-time: this server (fidaerp.com) hands every client over to the new home of the system.
+#   out      stops the site, writes everything into one encrypted file that only the new server can open
+#   finish   removes that file and sends every address here on to the same address on the new domain
+# Nothing but numbers is printed: the repository is public.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: out or finish
+        type: choice
+        options: [out, finish]
+      to:
+        description: the new domain
+        default: sarafbook.com
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-fidaerp
+  cancel-in-progress: false
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DOMAIN: fidaerp.com
+      APP_DIR: atlas
+      SSH_HOST: ${{ secrets.FIDAERP_SSH_HOST }}
+      SSH_USER: ${{ secrets.FIDAERP_SSH_USER }}
+      SSH_PORT: ${{ secrets.FIDAERP_SSH_PORT }}
+      ACTION: ${{ inputs.action }}
+      TO: ${{ inputs.to }}
+    steps:
+      - name: Open the SSH connection
+        env:
+          SSH_KEY: ${{ secrets.FIDAERP_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.FIDAERP_SSH_KNOWN_HOSTS }}
+        run: |
+          case "$TO" in *[!a-z0-9.-]*|'') echo "::error::Bad new domain"; exit 1 ;; esac
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          PORT="${SSH_PORT:-22}"
+          if [ -n "$KNOWN_HOSTS" ]; then printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -p "$PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true; fi
+          printf 'Host server\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  BatchMode yes\n  ConnectTimeout 20\n  ServerAliveInterval 30\n' "$SSH_HOST" "$SSH_USER" "$PORT" > ~/.ssh/config
+          ssh server 'echo connected' >/dev/null
+
+      - name: Out
+        if: env.ACTION == 'out'
+        run: |
+          ssh server "APP_DIR='$APP_DIR' TO='$TO' bash -s" <<'SH'
+          set -e
+          umask 077
+          PHP=$(for c in /opt/cpanel/ea-php84/root/usr/bin/php /usr/local/bin/php; do [ -x "$c" ] && echo "$c" && break; done)
+          cd "$HOME/$APP_DIR"
+          curl -fsS --max-time 30 -o storage/app/move-pub.pem "https://$TO/move-pub.pem"
+          openssl rsa -pubin -in storage/app/move-pub.pem -noout 2>/dev/null || { echo "The new server's public key could not be read."; exit 1; }
+          # from here nobody can add an entry on this server: what is copied is everything
+          "$PHP" artisan down --retry=120 >/dev/null
+          rm -f public/move-data.bin public/move-key.bin
+          K=$(openssl rand -hex 32)
+          if ! TRANSFER_KEY="$K" "$PHP" artisan atlas:move out "$HOME/$APP_DIR/public/move-data.bin" 2>&1 | grep -E "^(Client #|Written|Stopped)" | cut -c1-160; then echo "Nothing written."; fi
+          [ -s public/move-data.bin ] || { "$PHP" artisan up >/dev/null; echo "No file was made; the site is open again."; exit 1; }
+          printf '%s' "$K" | openssl pkeyutl -encrypt -pubin -inkey storage/app/move-pub.pem -pkeyopt rsa_padding_mode:oaep -out public/move-key.bin
+          unset K
+          chmod 644 public/move-data.bin public/move-key.bin
+          rm -f storage/app/move-pub.pem
+          echo "Ready for the new server ($(du -h public/move-data.bin | cut -f1)). The site here is closed for changes."
+          SH
+          echo "File answers: $(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -r 0-0 "https://$DOMAIN/move-data.bin")"
+
+      - name: Finish
+        if: env.ACTION == 'finish'
+        run: |
+          ssh server "APP_DIR='$APP_DIR' TO='$TO' DOMAIN='$DOMAIN' bash -s" <<'SH'
+          set -e
+          cd "$HOME/$APP_DIR"
+          rm -f public/move-data.bin public/move-key.bin
+          # every address here goes to the same address on the new domain (not permanent: this domain gets another system later)
+          if ! grep -q 'moved to the new domain' public/.htaccess; then
+            cp public/.htaccess storage/app/htaccess-before-move
+            esc=$(printf '%s' "$DOMAIN" | sed 's/\./\\\\./g')
+            { printf '# moved to the new domain\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteCond %%{REQUEST_URI} !^/\\.well-known/\nRewriteCond %%{HTTP_HOST} ^(?:www\\.)?%s$ [NC]\nRewriteRule ^(.*)$ https://%s/$1 [R=302,L]\nRewriteCond %%{REQUEST_URI} !^/\\.well-known/\nRewriteCond %%{HTTP_HOST} ^([a-z0-9-]+)\\.%s$ [NC]\nRewriteRule ^(.*)$ https://%%1.%s/$1 [R=302,L]\n</IfModule>\n\n' "$esc" "$TO" "$esc" "$TO"; cat storage/app/htaccess-before-move; } > public/.htaccess
+          fi
+          echo "The file is removed and the addresses are sent on. The data on this server is untouched."
+          SH
+          for u in "https://$DOMAIN/" "https://demo.$DOMAIN/login"; do echo "$u → $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$u")"; done
