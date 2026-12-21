@@ -167,16 +167,16 @@ jobs:
             done
             # 2. subdomains and addon domains (their folders are backed up with the files below)
             for sub in $(uapi --output=json DomainInfo list_domains | J '$d = json_decode(stream_get_contents(STDIN), true)["result"]["data"] ?? []; foreach ($d["sub_domains"] ?? [] as $s) echo $s, "\n";'); do
-              # cpapi2 is not always on the PATH of a non-login shell, and it answers 0 even when it refuses: read its answer
-              api2=$(command -v cpapi2 || echo /usr/local/cpanel/bin/cpapi2)
-              # the name is accepted as sub.domain on some versions and as sub_domain on others
-              gone=0
-              for name in "$sub" "${sub%%.*}_${sub#*.}"; do
-                out=$("$api2" --output=json SubDomain delsubdomain domain="$name" 2>&1 || true)
-                if printf '%s' "$out" | tr -d ' \n' | grep -q '"result":"\?1'; then gone=1; break; fi
-              done
-              if [ "$gone" = 1 ]; then echo "Removed subdomain $sub"; else echo "Could not remove subdomain $sub: $(printf '%s' "$out" | tr -d '\n' | cut -c1-260)"; fi
+              # the cpapi2 tool cannot run inside this account's jailed shell, so cPanel's own web API is asked,
+              # with a token made for this one job and revoked right after
+              if [ -z "${tok:-}" ]; then
+                uapi --output=json Tokens revoke name=cleanjob >/dev/null 2>&1 || true
+                tok=$(uapi --output=json Tokens create_full_access name=cleanjob | J '$r = json_decode(stream_get_contents(STDIN), true); echo $r["result"]["data"]["token"] ?? "";')
+              fi
+              out=$(curl -sk --max-time 60 -H "Authorization: cpanel $(whoami):$tok" "https://127.0.0.1:2083/json-api/cpanel?cpanel_jsonapi_apiversion=2&cpanel_jsonapi_module=SubDomain&cpanel_jsonapi_func=delsubdomain&domain=$sub" 2>&1 || true)
+              if printf '%s' "$out" | tr -d ' \n' | grep -q '"result":"\?1'; then echo "Removed subdomain $sub"; else echo "Could not remove subdomain $sub: $(printf '%s' "$out" | tr -d '\n' | grep -o '"reason":"[^"]*"' | head -1 | cut -c1-160)"; fi
             done
+            [ -n "${tok:-}" ] && uapi --output=json Tokens revoke name=cleanjob >/dev/null 2>&1; tok=""
             for addon in $(uapi --output=json DomainInfo list_domains | J '$d = json_decode(stream_get_contents(STDIN), true)["result"]["data"] ?? []; foreach ($d["addon_domains"] ?? [] as $s) echo $s, "\n";'); do
               echo "Addon domain left in place (remove it in cPanel if you want): $addon"
             done
