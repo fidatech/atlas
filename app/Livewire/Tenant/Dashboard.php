@@ -33,8 +33,6 @@ class Dashboard extends Component
     public string $to = '';
 
     /** Currency of the credit/debit chart and the top lists. */
-    #[Url(as: 'c', except: '')]
-    public string $currency = '';
 
     /** Open the two date boxes, starting from the period on screen. */
     public function custom(): void
@@ -100,7 +98,6 @@ class Dashboard extends Component
         $range = [$from->toDateTimeString(), $to->toDateTimeString()];
         $all = Lookups::currencies(false)->keyBy('id');
         $active = Lookups::currencies();
-        $cur = $active->firstWhere('id', (int) $this->currency) ?? $active->firstWhere('code', 'AFN') ?? $active->first();
         $canReports = $user->can('reports.view');
         $canProfit = $user->can('reports.profit');
 
@@ -135,16 +132,15 @@ class Dashboard extends Component
         for ($d = $from->copy()->startOfDay(); $d->lte($to); $d->addDay()) {
             $days[$d->toDateString()] = ['date' => $d->copy(), 'cr' => 0.0, 'dr' => 0.0, 'profit' => 0.0, 'n' => 0];
         }
-        if ($cur) {
-            $flow = DB::table('transaction_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')
-                ->where('l.status', 'posted')->where('a.is_system', false)->whereIn('a.type', ['customer', 'saraf', 'bank'])
-                ->where('l.currency_id', $cur->id)->whereBetween('l.posted_at', $range)
-                ->selectRaw('DATE(l.posted_at) d, SUM(l.credit) cr, SUM(l.debit) dr')->groupBy('d')->get();
-            foreach ($flow as $r) {
-                if (isset($days[$r->d])) {
-                    $days[$r->d]['cr'] = (float) $r->cr;
-                    $days[$r->d]['dr'] = (float) $r->dr;
-                }
+        // credit and debit of every currency together, valued in dollars at today's rates
+        $flow = DB::table('transaction_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')
+            ->where('l.status', 'posted')->where('a.is_system', false)->whereIn('a.type', ['customer', 'saraf', 'bank'])
+            ->whereBetween('l.posted_at', $range)
+            ->selectRaw('DATE(l.posted_at) d, l.currency_id, SUM(l.credit) cr, SUM(l.debit) dr')->groupBy('d', 'l.currency_id')->get();
+        foreach ($flow as $r) {
+            if (isset($days[$r->d], $all[$r->currency_id])) {
+                $days[$r->d]['cr'] += (float) $all[$r->currency_id]->toUsd((string) $r->cr);
+                $days[$r->d]['dr'] += (float) $all[$r->currency_id]->toUsd((string) $r->dr);
             }
         }
         if ($canProfit) {
@@ -163,16 +159,26 @@ class Dashboard extends Component
             }
         }
         $days = array_values($days);
+
+        // every account's balance in all its currencies as one dollar figure: the biggest who owe us and whom we owe
+        $top = collect();
+        if ($canReports) {
+            $top = DB::table('account_balances as b')->join('accounts as a', 'a.id', '=', 'b.account_id')
+                ->where('a.is_system', false)->where('a.is_active', true)->whereIn('a.type', ['customer', 'saraf', 'bank'])->whereRaw('b.credit_total <> b.debit_total')
+                ->get(['a.id', 'a.name', 'b.currency_id', 'b.credit_total', 'b.debit_total'])->groupBy('id')
+                ->map(fn ($g) => (object) ['id' => $g[0]->id, 'name' => $g[0]->name,
+                    'usd' => (float) $g->reduce(fn ($s, $r) => isset($all[$r->currency_id]) ? bcadd($s, $all[$r->currency_id]->toUsd(bcsub((string) $r->credit_total, (string) $r->debit_total, 4)), 4) : $s, '0')]);
+        }
         $profit = $canProfit ? Profit::compute($range[0], $range[1]) : null;
 
         return view('livewire.tenant.dashboard', [
-            'start' => $from, 'end' => $to, 'cur' => $cur, 'currencies' => $active,
+            'start' => $from, 'end' => $to,
             'positions' => $positions, 'lastClosed' => $canReports ? ClosingBalance::query()->selectRaw('currency_id, MAX(closed_at) at')->groupBy('currency_id')->pluck('at', 'currency_id') : collect(), 'cash' => $cash, 'cashUsd' => $cashUsd, 'owe' => $owe, 'days' => $days,
             'totalCr' => array_sum(array_column($days, 'cr')), 'totalDr' => array_sum(array_column($days, 'dr')),
             'byType' => $byType, 'txCount' => $txCount, 'profit' => $profit,
             'canReports' => $canReports, 'canProfit' => $canProfit,
-            'topDebtors' => $canReports && $cur ? Balances::rows('debit', $cur->id, '', '', 5) : collect(),
-            'topCreditors' => $canReports && $cur ? Balances::rows('credit', $cur->id, '', '', 5) : collect(),
+            'topDebtors' => $top->where('usd', '<', 0)->sortBy('usd')->take(5)->values(),
+            'topCreditors' => $top->where('usd', '>', 0)->sortByDesc('usd')->take(5)->values(),
             'recent' => Transaction::query()->withSummary()->where('status', Transaction::POSTED)->orderByDesc('posted_at')->orderByDesc('id')->limit(7)->get(),
             'pendingIn' => Hawala::query()->where('direction', 'in')->where('status', 'pending')->count(),
             'pendingOut' => Hawala::query()->where('direction', 'out')->where('status', 'pending')->count(),

@@ -66,11 +66,6 @@
         @endif
         <div class="flex items-center gap-3 ms-auto max-sm:w-full max-sm:justify-between">
             <span class="text-[12.5px] text-muted num" dir="ltr" wire:loading.class="opacity-40">{{ $periodLabel }}</span>
-            <label class="flex items-center gap-2 text-[13px] font-semibold text-muted">{{ __('Currency') }}
-                <select wire:change="$set('currency', $event.target.value)" class="select w-[96px] num">
-                    @foreach ($currencies as $c)<option value="{{ $c->id }}" @selected($cur?->id === $c->id)>{{ $c->code }}</option>@endforeach
-                </select>
-            </label>
         </div>
     </section>
 
@@ -112,13 +107,13 @@
         {{-- Credit and debit, day by day --}}
         <section class="card xl:col-span-2">
             <div class="card-header flex-wrap gap-y-2">
-                <div><h2 class="card-title">{{ __('Credit and debit, day by day') }}</h2><p class="card-subtitle">{{ __('Customers, sarafs and banks') }} · <span class="num">{{ $cur?->code }}</span></p></div>
+                <div><h2 class="card-title">{{ __('Credit and debit, day by day') }}</h2><p class="card-subtitle">{{ __('Customers, sarafs and banks') }} · {{ __('all currencies, in dollars') }}</p></div>
                 <div class="flex items-center gap-x-4 gap-y-1 flex-wrap text-[12.5px] font-semibold">
                     <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-credit"></span>{{ __('Credit') }} <b class="num">{{ money($totalCr, 0) }}</b></span>
                     <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px] bg-debit"></span>{{ __('Debit') }} <b class="num">{{ money($totalDr, 0) }}</b></span>
                 </div>
             </div>
-            <div class="card-body flex flex-col" role="img" aria-label="{{ __('Credit and debit, day by day') }}: {{ __('Credit') }} {{ money($totalCr, 0) }}, {{ __('Debit') }} {{ money($totalDr, 0) }} {{ $cur?->code }}">
+            <div class="card-body flex flex-col" role="img" aria-label="{{ __('Credit and debit, day by day') }}: {{ __('Credit') }} {{ money($totalCr, 0) }}, {{ __('Debit') }} {{ money($totalDr, 0) }} USD">
                 @if ($totalCr + $totalDr > 0)
                     <div class="relative flex-1 min-h-[210px]" dir="ltr">
                         @foreach ([1, .5] as $g)
@@ -137,7 +132,7 @@
                         @foreach ($days as $i => $d)<div class="flex-1 min-w-0 text-center text-[10.5px] text-muted num whitespace-nowrap overflow-visible">@if ($i % $every === 0)<span @class(['max-sm:hidden' => $n > 7 && $i % ($every * 2) !== 0])>{{ $short($d['date']) }}</span>@endif</div>@endforeach
                     </div>
                 @else
-                    <p class="py-14 text-center text-muted text-[13.5px]">{{ __('Nothing in :cur in this period.', ['cur' => $cur?->code]) }}</p>
+                    <p class="py-14 text-center text-muted text-[13.5px]">{{ __('Nothing in this period.') }}</p>
                 @endif
             </div>
         </section>
@@ -249,10 +244,10 @@
             @if ($canReports)
                 @foreach ([[__('Biggest debtors'), $topDebtors, 'debit', 'reports.debtors'], [__('Biggest creditors'), $topCreditors, 'credit', 'reports.creditors']] as [$heading, $list, $tone, $route])
                     <section class="card overflow-hidden">
-                        <div class="card-header py-3!"><h2 class="card-title">{{ $heading }} <span class="num text-muted text-[12.5px] font-semibold">{{ $cur?->code }}</span></h2><a href="{{ route($route, ['c' => $cur?->id]) }}" wire:navigate class="text-[13px] font-bold text-brand">{{ __('See all') }}</a></div>
+                        <div class="card-header py-3!"><h2 class="card-title">{{ $heading }} <span class="num text-muted text-[12.5px] font-semibold">USD</span></h2><a href="{{ route('reports.usd-balances') }}" wire:navigate class="text-[13px] font-bold text-brand">{{ __('See all') }}</a></div>
                         @forelse ($list as $r)
-                            <a href="{{ route('accounts.show', ['account' => $r->id, 'c' => $cur->id]) }}" wire:navigate class="row-link py-2">
-                                <span class="flex-1 min-w-0 font-semibold text-[13.5px] truncate">{{ $r->name }}</span><span class="num font-extrabold text-[13.5px] {{ $tone === 'debit' ? 'text-debit' : 'text-credit' }}">{{ money($r->amount, 0) }}</span>
+                            <a href="{{ route('accounts.show', ['account' => $r->id]) }}" wire:navigate class="row-link py-2">
+                                <span class="flex-1 min-w-0 font-semibold text-[13.5px] truncate">{{ $r->name }}</span><span class="num font-extrabold text-[13.5px] {{ $tone === 'debit' ? 'text-debit' : 'text-credit' }}">{{ money(abs($r->usd), 0) }}</span>
                             </a>
                         @empty
                             <div class="px-4 py-6 text-center text-muted text-[13px]">—</div>

@@ -125,7 +125,7 @@ class TenantPagesTest extends TestCase
         });
     }
 
-    public function test_dashboard_filters_by_period_and_currency(): void
+    public function test_dashboard_filters_by_period_and_covers_every_currency(): void
     {
         $this->client->run(function () {
             $this->actingAs(User::where('email', 'owner@test.af')->first());
@@ -133,11 +133,23 @@ class TenantPagesTest extends TestCase
             $a = Account::where('number', 2)->first();
             app(Posting::class)->entry($a, $usd, '40', 'debit', true, 'older', now()->subDays(3)->setTime(10, 0));
 
+            // the chart is never narrowed to one currency: every currency counts, valued in dollars
+            $expected = function (string $col, $from) {
+                $all = Currency::all()->keyBy('id');
+
+                return DB::table('transaction_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')->where('l.status', 'posted')->where('a.is_system', false)
+                    ->whereIn('a.type', ['customer', 'saraf', 'bank'])->where('l.posted_at', '>=', $from)->selectRaw("l.currency_id, SUM(l.$col) v")->groupBy('l.currency_id')->get()
+                    ->sum(fn ($r) => (float) $all[$r->currency_id]->toUsd((string) $r->v));
+            };
+            $week = now()->subDays(6)->startOfDay();
+            $this->assertGreaterThan(100.0, $expected('credit', $week));   // the dollar credit and the afghani bought in the exchange
+
             Livewire::test(Dashboard::class)
-                ->set('currency', (string) $usd->id)
+                ->assertDontSee('wire:change="$set(\'currency\'', false)
                 ->assertViewHas('days', fn ($d) => count($d) === 7)
-                ->assertViewHas('totalCr', 100.0)
-                ->assertViewHas('totalDr', 50.0)      // 40 three days ago and 10 sold today
+                ->assertViewHas('totalCr', fn ($v) => abs($v - $expected('credit', $week)) < 0.01)
+                ->assertViewHas('totalDr', fn ($v) => abs($v - $expected('debit', $week)) < 0.01)
+                ->assertViewHas('topCreditors', fn ($t) => $t->isNotEmpty() && $t->first()->usd > 0)
                 ->assertViewHas('owe', fn ($o) => $o['credit']['n'] >= 1)
                 ->assertViewHas('positions', function ($p) {
                     $usd = $p->first(fn ($r) => $r['currency']->code === 'USD');
@@ -149,7 +161,7 @@ class TenantPagesTest extends TestCase
                 ->assertSee(__('Credit and debit, day by day'))
                 ->set('period', 'today')
                 ->assertViewHas('days', fn ($d) => count($d) === 1)
-                ->assertViewHas('totalDr', 10.0)
+                ->assertViewHas('totalDr', fn ($v) => abs($v - $expected('debit', now()->startOfDay())) < 0.01)
                 ->assertViewHas('txCount', 2)         // an incoming hawala is not in the books until it is paid
                 ->set('from', now()->subDays(400)->toDateString())
                 ->assertSet('period', 'custom')
