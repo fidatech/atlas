@@ -22,7 +22,7 @@ class Multi extends Component
 
     public bool $cash = true;
 
-    /** @var list<array{key:string,account:?int,side:string,amount:string,currency:?int,description:string}> */
+    /** @var list<array{key:string,account:?int,side:string,amount:string,currency:?int,cash?:bool,description:string}> each row says for itself whether it goes through the till */
     public array $rows = [];
 
     /** @var array<int|string,string> row index => what is wrong with it */
@@ -91,7 +91,7 @@ class Multi extends Component
             DB::transaction(function () use ($rows, $clean, $accounts, $currencies, $posting, $at, &$failed) {
                 foreach ($rows as $i => $r) {
                     $failed = $i;
-                    $posting->entry($accounts[(int) $r['account']], $currencies[(int) $r['currency']], $clean[$i], $r['side'], $this->cash, trim((string) ($r['description'] ?? '')) ?: null, $at->copy());
+                    $posting->entry($accounts[(int) $r['account']], $currencies[(int) $r['currency']], $clean[$i], $r['side'], array_key_exists('cash', $r) ? (bool) $r['cash'] : $this->cash, trim((string) ($r['description'] ?? '')) ?: null, $at->copy());
                 }
             });
         } catch (InvalidArgumentException $e) {

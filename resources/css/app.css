@@ -101,7 +101,7 @@
     /* Transactions page: the four big buttons, and the rows of "multiple entries" */
     .tx-open { @apply flex items-center gap-3 rounded-[13px] text-white p-3 lg:p-3.5 transition active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink; }
     .multi-grid { @apply grid gap-2; grid-template-columns: 1fr 1fr 84px; }
-    @media (min-width: 1024px) { .multi-grid { grid-template-columns: 26px minmax(0, 1.5fr) 128px 140px 92px minmax(0, 1.2fr) 88px; } }
+    @media (min-width: 1024px) { .multi-grid { grid-template-columns: 26px minmax(0, 1.5fr) 120px 130px 88px 148px minmax(0, 1.1fr) 88px; } }
     .side-select { @apply font-bold; }
     .side-select[data-v='credit'] { @apply bg-[#F0F9F3] border-credit/40 text-credit; }
     .side-select[data-v='debit'] { @apply bg-[#FEF2F2] border-debit/40 text-debit; }
@@ -414,3 +414,14 @@ html[dir='rtl'] .tabs-view::after { background: linear-gradient(to right, #fff 3
     .dp-panel { inset: auto 0 0 0; width: 100%; border-radius: 18px 18px 0 0; padding: 14px 14px max(14px, env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px rgba(18, 28, 45, .28); }
     .dp-time { height: 44px; font-size: 16px; min-width: 76px; }
 }
+
+/* Multiple entries: through the till or not, chosen on every row */
+.cash-radio { display: flex; height: 40px; padding: 3px; gap: 3px; border: 1px solid #D5DEE3; border-radius: 9px; background: #F1F5F7; }
+.cash-radio label { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 6px; font-size: 12.5px; font-weight: 700; color: #56656B; cursor: pointer; white-space: nowrap; padding: 0 6px; }
+.cash-radio input { width: 14px; height: 14px; accent-color: #0E4A5C; margin: 0; flex: 0 0 auto; }
+.cash-radio label.on { background: #fff; color: #0E4A5C; box-shadow: 0 1px 3px rgba(18, 28, 45, .14); }
+.cash-radio label.on.off { color: #8A5A0B; } .cash-radio label.on.off input { accent-color: #E8A33D; }
+.cash-radio label:focus-within { outline: 2.5px solid #0E4A5C; outline-offset: 1px; }
+.cash-all { height: 30px; padding: 0 11px; border-radius: 99px; border: 1px solid #D5DEE3; background: #fff; font-size: 12.5px; font-weight: 700; color: #44535A; }
+.cash-all:hover { border-color: #0E4A5C; color: #0E4A5C; } .cash-all.on { background: #0E4A5C; border-color: #0E4A5C; color: #fff; }
+@media (max-width: 1023px) { .cash-radio { height: 44px; } .cash-radio label { font-size: 14px; } }

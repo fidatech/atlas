@@ -225,6 +225,19 @@ class TenantPagesTest extends TestCase
             $this->assertSame($before + 2, Transaction::count());
             $this->assertSame('-65.0000', bcsub((string) Lookups::balances($b->fresh())[$usd->id], '0', 4));
             $this->assertSame('row one', Transaction::query()->where('description', 'row one')->value('description'));
+
+            // each row says for itself whether it goes through the till: only the cash row moves the cash
+            $till = fn () => (string) (Lookups::balances(Account::system(Account::CASH)->fresh())[$usd->id] ?? '0');
+            $cashBefore = $till();
+            Livewire::test(Multi::class)->set('rows', [
+                $row($a->id, 'credit', '40', $usd->id, 'with-cash-row') + ['cash' => true],
+                $row($a->id, 'credit', '25', $usd->id, 'no-cash-row') + ['cash' => false],
+            ])->call('save')->assertSet('rowErrors', []);
+            $this->assertSame(0, bccomp(bcsub($till(), $cashBefore, 4), bccomp($till(), $cashBefore, 4) >= 0 ? '40' : '-40', 4));
+            $cashLine = fn (string $d) => DB::table('transaction_lines as l')->join('transactions as t', 't.id', '=', 'l.transaction_id')
+                ->where('t.description', $d)->where('l.account_id', Account::system(Account::CASH)->id)->exists();
+            $this->assertTrue($cashLine('with-cash-row'));
+            $this->assertFalse($cashLine('no-cash-row'));
         });
     }
 
